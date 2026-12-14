@@ -1,0 +1,9 @@
+{
+  "name": "bong-da-san-7-online",
+  "version": "1.0.0",
+  "description": "Bóng Đá Sân 7: phòng solo online qua WebSocket",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

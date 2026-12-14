@@ -20,3 +20,6 @@ Gói Free của Render sẽ ngủ sau một thời gian không ai truy cập, l�
 ## Cách hoạt động
 Chủ phòng chạy toàn bộ trận đấu, khách gửi phím bấm lên và nhận lại vị trí khoảng 25 lần mỗi giây. Máy chủ chỉ ghép phòng và chuyển tin. Vì vậy chủ phòng không có độ trễ, khách có độ trễ bằng ping tới máy chủ.
 Đội hình khách do chính máy khách gửi lên, nên chưa chống gian lận.
+
+## Thử mạng chậm
+Chạy `LAG=60 node server.js` để giả lập mỗi chiều chậm thêm 60 ms (chỉ để thử, không đặt biến này trên Render).

@@ -70,7 +70,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #btns button{width:58px;height:58px;border-radius:50%;font-size:13px;font-weight:700;touch-action:none}
 #bTackle{background:#d98a1f}#bShoot{background:#c8483c}#bPass{background:#3475c4}#bLob{background:#7b5cd6}#bThru{background:#2f9a8a}#bCurve{background:#a0479b}
 </style>
-<div id="hud"><span class="t1">BẠN</span><span id="score">0 - 0</span><span class="t2">MÁY</span><span id="time">2:00</span><span id="cards"></span><button id="snd" aria-label="Âm thanh">🔊</button><button id="pauseBtn">Dừng</button></div>
+<div id="hud"><span class="t1">BẠN</span><span id="score">0 - 0</span><span class="t2">MÁY</span><span id="time">2:00</span><span id="cards"></span><span id="ping" class="fine" style="font-size:11px;opacity:.8"></span><button id="snd" aria-label="Âm thanh">🔊</button><button id="pauseBtn">Dừng</button></div>
 <div id="possWrap"><span class="t1" id="p1Pct">50%</span><div id="possBar"><div id="possFill"></div></div><span class="t2" id="p2Pct">50%</span></div>
 <div id="wrap">
   <canvas id="c"></canvas>
@@ -1340,7 +1340,7 @@ function draw(){
 function loop(now){
   const dt=Math.min(.033,(now-last)/1000||0);last=now;
   update(dt);
-  if(net.role==='host'&&mode==='online'&&remote){snapT+=dt;if(snapT>=.04){snapT=0;sendSnap()}}
+  if(net.role==='host'&&mode==='online'&&remote){snapT+=dt;if(snapT>=.012){snapT=0;sendSnap()}}
   draw();requestAnimationFrame(loop);
 }
 
@@ -1486,7 +1486,7 @@ function netLeft(msg){
   if(net.ws){const w=net.ws;net.ws=null;try{w.close()}catch(e){}}
   net.role=null;guest=false;remote=null;gSnap=null;twoP=false;document.body.classList.remove('two');
   for(const k in rkeys)delete rkeys[k];rstick.x=rstick.y=0;
-  document.querySelector('#hud .t1').textContent='BẠN';document.querySelector('#hud .t2').textContent='MÁY';
+  document.querySelector('#hud .t1').textContent='BẠN';document.querySelector('#hud .t2').textContent='MÁY';$('ping').textContent='';
   if(was){practice=false;SET=null;pend=null;foulP=null;state='menu';score=[0,0];poss=[0,0];time=MATCH;cam=null;cards={y:[0,0],r:[0,0]};yc={};reds=[new Set(),new Set()];reset(0);tab='match';showCard('⚽ Bóng Đá Sân 7',intro,'Bắt đầu')}
   oStat(msg);syncOnl();
 }
@@ -1530,11 +1530,13 @@ function onRel(d){
       }else{
         if(d.a==='shoot')shootUp(1);else if(d.a==='ground'||d.a==='lob'||d.a==='through')passUp(d.a,1);
       }
-    }else if(d.k==='s'){rstick.x=clamp(+d.x||0,-1,1);rstick.y=clamp(+d.y||0,-1,1)}
+    }else if(d.k==='pg')rel({k:'pn',t:d.t});
+    else if(d.k==='s'){rstick.x=clamp(+d.x||0,-1,1);rstick.y=clamp(+d.y||0,-1,1)}
   }else if(guest){
     if(d.k==='init')gInit(d);
     else if(d.k==='st')gApply(d);
     else if(d.k==='ev')snd(d.e);
+    else if(d.k==='pn'){gPing=Math.round(performance.now()-d.t);$('ping').textContent=gPing+' ms'}
     else if(d.k==='end'){
       state='over';score=[d.sc[0],d.sc[1]];tab='match';
       const r=d.sc[1]>d.sc[0]?'🏆 Bạn thắng!':d.sc[1]<d.sc[0]?'Đối thủ thắng':'Hòa!';
@@ -1543,9 +1545,9 @@ function onRel(d){
   }
 }
 // ---- host: gửi dữ liệu ----
-const rd=v=>Math.round(v*10)/10;
+const rd=v=>Math.round(v*10)/10,ri=v=>Math.round(v);
 function sendInit(){
-  rel({k:'init',pl:players.map(p=>[p.t,p.i,p.name||'',p.r,p.gk?1:0])});
+  rel({k:'init',pl:players.map(p=>[p.t,p.i,p.name||'',p.r,p.gk?1:0,p.trait||''])});
 }
 function sendSnap(){
   if(++snapN%60===0)sendInit();
@@ -1553,13 +1555,13 @@ function sendSnap(){
   rel({k:'st',s:state,tm:rd(time),sc:[score[0],score[1]],pn:score.pen||null,po:[rd(poss[0]),rd(poss[1])],cd:cards,ms:msg,
     set:SET?[SET.type,SET.team]:null,fp:foulP&&state==='card'?{x:rd(foulP.x),y:rd(foulP.y),card:foulP.card}:null,
     ch:[rd(charge),rd(charge2)],c:[players.indexOf(ctrl),players.indexOf(ctrl2)],
-    b:[rd(ball.x),rd(ball.y),rd(ball.vx||0),rd(ball.vy||0),rd(ball.air||0),rd(ball.airMax||0),ball.power?1:0,ball.curveT>0?1:0,ball.swerve>0?1:0,rd(ball.spin||0),o],
-    p:players.map(p=>[rd(p.x),rd(p.y),rd(p.fx),rd(p.fy),p.lunge>0?(p.kind==='slide'?2:1):0,rd(p.diveT>0?p.diveT:0),p.dvd||0,p.off?1:0,p.sayT>0?(p.say||''):'',rd(p.sayT>0?p.sayT:0)])});
+    b:[ri(ball.x),ri(ball.y),ri(ball.vx||0),ri(ball.vy||0),rd(ball.air||0),rd(ball.airMax||0),ball.power?1:0,ball.curveT>0?1:0,ball.swerve>0?1:0,rd(ball.spin||0),o],
+    p:players.map(p=>[ri(p.x),ri(p.y),rd(p.fx),rd(p.fy),p.lunge>0?(p.kind==='slide'?2:1):0,rd(p.diveT>0?p.diveT:0),p.dvd||0,p.off?1:0,p.sayT>0?(p.say||''):'',rd(p.sayT>0?p.sayT:0),p.boostT>0?1:0])});
 }
 // ---- guest: nhận / vẽ ----
 function gInit(d){
   const old=players;
-  players=d.pl.map((e,k)=>{const o=old[k];return {t:e[0],i:e[1],name:e[2],r:e[3],gk:!!e[4],skills:[],cds:{},x:o?o.x:W/2,y:o?o.y:CY,nx:o?o.x:W/2,ny:o?o.y:CY,fx:e[0]?-1:1,fy:0,lunge:0,stun:0,cd:0,hold:0,boostT:0}});
+  players=d.pl.map((e,k)=>{const o=old[k];return {t:e[0],i:e[1],name:e[2],r:e[3],gk:!!e[4],trait:e[5]||undefined,skills:[],cds:{},x:o?o.x:W/2,y:o?o.y:CY,nx:o?o.x:W/2,ny:o?o.y:CY,fx:e[0]?-1:1,fy:0,lunge:0,stun:0,cd:0,hold:0,boostT:0}});
   if(!ball||!ball.x)ball={x:W/2,y:CY,vx:0,vy:0,air:0,airMax:0};
   ctrl=players.find(p=>p.t===1&&!p.gk)||players[0];ctrl2=null;
 }
@@ -1572,20 +1574,40 @@ function gApply(d){
   syncOnl();
   const b=d.b;ball.nx=b[0];ball.ny=b[1];ball.vx=b[2];ball.vy=b[3];ball.air=b[4];ball.airMax=b[5];ball.power=!!b[6];ball.curveT=b[7];ball.swerve=b[8];ball.spin=b[9];ball.owner=b[10]>=0?players[b[10]]:null;
   if(ball.x===undefined||Math.hypot(ball.nx-ball.x,ball.ny-ball.y)>350){ball.x=ball.nx;ball.y=ball.ny}
-  d.p.forEach((e,k)=>{const p=players[k];p.nx=e[0];p.ny=e[1];p.fx=e[2];p.fy=e[3];p.lunge=e[4]?1:0;p.kind=e[4]===2?'slide':'stand';p.diveT=e[5];p.dvd=e[6];p.off=!!e[7];p.say=e[8];p.sayT=e[9];
+  d.p.forEach((e,k)=>{const p=players[k];p.nx=e[0];p.ny=e[1];p.fx=e[2];p.fy=e[3];p.lunge=e[4]?1:0;p.kind=e[4]===2?'slide':'stand';p.diveT=e[5];p.dvd=e[6];p.off=!!e[7];p.say=e[8];p.sayT=e[9];p.boostT=e[10]?1:0;
     if(Math.hypot(p.nx-p.x,p.ny-p.y)>320)p.x=p.nx,p.y=p.ny});
   ctrl=players[d.c[1]]||ctrl;ctrl2=players[d.c[0]]||null;
 }
+function gInput(){
+  const m=KMAP.one;let x=(keys[m.R]?1:0)-(keys[m.L]?1:0)+stick.x,y=(keys[m.Dn]?1:0)-(keys[m.U]?1:0)+stick.y;
+  const d=Math.hypot(x,y);return d>1?{x:x/d,y:y/d}:{x,y};
+}
+let gPing=0;
 function guestUpdate(dt){
-  const k=1-Math.exp(-dt*16);
-  for(const p of players){if(p.nx===undefined)continue;if(p.off){p.x=p.y=-999;continue}p.x+=(p.nx-p.x)*k;p.y+=(p.ny-p.y)*k}
-  if(ball.nx!==undefined){if(ball.owner){ball.x=ball.owner.x+ball.owner.fx*18;ball.y=ball.owner.y+ball.owner.fy*18}else{ball.x+=(ball.nx-ball.x)*Math.min(1,k*1.4);ball.y+=(ball.ny-ball.y)*Math.min(1,k*1.4)}}
+  const k=1-Math.exp(-dt*30);
+  const me=ctrl,i=gInput(),moving=Math.hypot(i.x,i.y)>.1&&state==='play'&&me&&!me.off&&!me.lunge&&!(me.diveT>0)&&!(ball.owner!==me&&(keys[KMAP.one.shoot]||touchD));
+  for(const p of players){
+    if(p.nx===undefined)continue;
+    if(p.off){p.x=p.y=-999;continue}
+    if(p===me&&moving){
+      // dự đoán phía khách: chạy ngay theo phím, chỉ kéo về nếu lệch xa so với máy chủ phòng
+      const fast=keys[KMAP.one.sprint]||Math.hypot(stick.x,stick.y)>.92;
+      const sp=speedOf(p)*(p.boostT>0?1.45:1)*(fast?1.28:1)*(ball.owner===p?.93:1);
+      const n=norm(i.x,i.y);p.fx=n.x;p.fy=n.y;
+      p.x=clamp(p.x+i.x*sp*dt,14,W-14);p.y=clamp(p.y+i.y*sp*dt,14,H-14);
+      const ex=p.nx-p.x,ey=p.ny-p.y,e=Math.hypot(ex,ey);
+      if(e>220){p.x=p.nx;p.y=p.ny}else if(e>55){p.x+=ex*dt*5;p.y+=ey*dt*5}
+    }else{p.x+=(p.nx-p.x)*k;p.y+=(p.ny-p.y)*k}
+  }
+  if(ball.nx!==undefined){if(ball.owner){ball.x=ball.owner.x+ball.owner.fx*18;ball.y=ball.owner.y+ball.owner.fy*18}else{const kb=Math.min(1,k*1.2);ball.x+=(ball.nx-ball.x)*kb;ball.y+=(ball.ny-ball.y)*kb}}
   const sk=stick.x.toFixed(2)+','+stick.y.toFixed(2);
   if(sk!==gLast.stick){gLast.stick=sk;rel({k:'s',x:+stick.x.toFixed(2),y:+stick.y.toFixed(2)})}
   if(curveTouch!==gLast.curve){gLast.curve=curveTouch;sendAct('curve',curveTouch?1:0)}
+  gLast.pt=(gLast.pt||0)+dt;if(gLast.pt>1){gLast.pt=0;rel({k:'pg',t:performance.now()})}
 }
 function sendAct(a,d){rel({k:'a',a,d:d?1:0})}
 function gKey(code,down){
+  keys[code]=down;
   for(const a of ACTS){
     if(KMAP.one[a]===code){
       if(gHeld[a]===down)continue;gHeld[a]=down;sendAct(a,down);

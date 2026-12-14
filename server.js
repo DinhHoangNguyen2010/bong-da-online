@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const INDEX = path.join(__dirname, 'index.html');
 const MAX_MSG = 64 * 1024;
+const LAG = +process.env.LAG || 0; // chỉ dùng để thử mạng chậm, bình thường để trống
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 const server = http.createServer((req, res) => {
@@ -82,7 +83,7 @@ class Conn {
       const room = this.room && rooms.get(this.room);
       if (!room) return;
       const peer = this.role === 'host' ? room.guest : room.host;
-      if (peer) peer.sendRaw(JSON.stringify({ t: 'r', d: m.d }));
+      if (peer) { const out = JSON.stringify({ t: 'r', d: m.d }); if (LAG) setTimeout(() => peer.sendRaw(out), LAG); else peer.sendRaw(out); }
       return;
     }
     if (m.t === 'create') { this.leave(); const code = newCode(); rooms.set(code, { host: this, guest: null }); this.room = code; this.role = 'host'; this.send({ t: 'created', code }); }

@@ -22,4 +22,4 @@ Chủ phòng chạy toàn bộ trận đấu, khách gửi phím bấm lên và 
 Đội hình khách do chính máy khách gửi lên, nên chưa chống gian lận.
 
 ## Thử mạng chậm
-Chạy `LAG=60 node server.js` để giả lập mỗi chiều chậm thêm 60 ms (chỉ để thử, không đặt biến này trên Render).
+Chạy `LAG=50 JIT=60 node server.js` để giả lập mạng chậm thêm 50 ms mỗi chiều và rung thêm tới 60 ms (chỉ để thử, không đặt hai biến này trên Render).

@@ -84,11 +84,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
     <b>S:</b> chuyền sệt · <b>A:</b> chuyền bổng (không có bóng thì xoạc) · <b>W:</b> chọc khe · <b>Q + W:</b> chọc khe bổng<br>Khi đối phương cầm bóng, <b>giữ W</b> để thủ môn lao ra áp sát cướp bóng.<br>
     <b>D:</b> có bóng thì giữ rồi thả để sút (giữ lâu sút mạnh) · <b>Z + D:</b> sút xoáy<br>
     Khi không có bóng: <b>giữ D</b> tự kèm người và tắc bóng · <b>Space</b> tắc đứng · <b>A</b> xoạc (dễ phạm lỗi, có thể ăn thẻ) · <b>S</b> đổi người.<br>
-    <b>Chơi 2 người:</b> P1 đội đỏ: WASD, E chạy, F sút, G chuyền sệt, T bổng, V chọc khe, Q tắc. P2 đội xanh: mũi tên, Shift phải chạy, Enter sút, / sệt, . bổng, , chọc khe, ' tắc.<br>
+
     Ném biên, phát bóng, phạt góc, đá phạt, phạt đền: mũi tên chọn hướng rồi bấm S/A/W/D.<br>
     <b>Dừng:</b> P · <b>Kỹ năng:</b> phím 1–5<br>
     Trên điện thoại: dùng cần gạt và các nút bên dưới.<br><b>Token khi thắng:</b> Dễ 130 · Vừa 220 · Khó 350, thêm 10 mỗi bàn (tối đa 5). Hòa và thua được ít hơn.</p>
-    <div class="row" id="modes"><button data-m="play" class="on">Đấu máy</button><button data-m="two">2 người</button><button data-m="cup">Giải đấu</button><button data-m="online">Online</button></div>
+    <div class="row" id="modes"><button data-m="play" class="on">Đấu máy</button><button data-m="cup">Giải đấu</button><button data-m="online">Online</button></div>
     <div id="onl" hidden><div class="row"><input id="srv" placeholder="Địa chỉ máy chủ, ví dụ wss://ten-app.onrender.com" aria-label="Máy chủ"></div><div class="row"><button id="oCreate">Tạo phòng</button><input id="oCode" maxlength="5" placeholder="Mã phòng" autocapitalize="characters" aria-label="Mã phòng"><button id="oJoin">Vào phòng</button><button id="oQuick">Ghép nhanh</button></div><p class="fine" id="oStat"></p><button id="oLeave" hidden>Rời phòng</button></div>
     <div class="row" id="levels"><button data-l="0">Dễ</button><button data-l="1" class="on">Vừa</button><button data-l="2">Khó</button></div>
     <button id="start">Bắt đầu</button> <button id="quit" hidden>Bỏ trận</button>
@@ -457,12 +457,13 @@ function switchTo(p){
 // chỉ tự đổi người khi cầu thủ của bạn đã bị bỏ xa, không đổi lúc đang phòng thủ hay tranh bóng
 function autoSwitch(dt){
   lock=Math.max(0,lock-dt);sinceSwitch+=dt;sw2+=dt;
+  idle0=Math.hypot(input(0).x,input(0).y)>.1?0:idle0+dt;idle1=twoP&&Math.hypot(input(1).x,input(1).y)>.1?0:idle1+dt;
   const o=ball.owner;
   if(o){receiver=null;if(o.t===0&&!o.gk){switchTo(o);lock=0}}
   if(twoP&&o&&o.t===1&&!o.gk)switchTo(o);
   const side=(q,tm,since,locked)=>{
     if(!q||o&&o.t===tm&&!o.gk)return;
-    if(locked||q.lunge>0||since<1.2||dist(q,ball)<380||(o&&dist(q,o)<300))return;
+    if(locked||q.lunge>0||since<1.2||(tm?idle1:idle0)<.7||dist(q,ball)<380||(o&&dist(q,o)<300))return; // đang bấm di chuyển thì không tự đổi người
     const best=candidates(tm)[0];
     if(best&&best!==q&&cost(q)>1.8&&cost(q)-cost(best)>.9)switchTo(best);
   };
@@ -685,8 +686,8 @@ function passDown(type,side=0){
     return;
   }
   if(practice)return;
-  const ty=(type==='through'&&!side&&!twoP&&keys.KeyQ)?'tlob':type;
-  if(side){charge2=0;chargeType2=type}else{charge=0;chargeType=ty}
+  const ty=type==='tlob'||(type==='through'&&!side&&(!twoP||mode==='online')&&keys.KeyQ)?'tlob':type;
+  if(side){charge2=0;chargeType2=ty}else{charge=0;chargeType=ty}
 }
 function passUp(type,side=0){
   if(guest)return sendAct(type,0);
@@ -1196,7 +1197,7 @@ function start(){
   practice=false;twoP=isVs();document.body.classList.toggle('two',twoP);cupEt=false;rec=[];rp=null;
   if(mode==='cup'){level=CUP[save.cup.round].lvl}
   cam=null;makeRoster();SET=null;pend=null;foulP=null;cards={y:[0,0],r:[0,0]};yc={};reds=[new Set(),new Set()];
-  score=[0,0];poss=[0,0];score.pen=null;time=MATCH;reset(0);state='ready';snd('whistle');timer=1;$('overlay').hidden=true;$('start').blur();
+  score=[0,0];poss=[0,0];score.pen=null;time=MATCH;reset(0);state='ready';snd('whistle');timer=1;$('overlay').hidden=true;unfocus();
   if(mode==='online')sendInit();
 }
 
@@ -1340,7 +1341,7 @@ function draw(){
 function loop(now){
   const dt=Math.min(.033,(now-last)/1000||0);last=now;
   update(dt);
-  if(net.role==='host'&&mode==='online'&&remote){snapT+=dt;if(snapT>=.012){snapT=0;sendSnap()}}
+  if(net.role==='host'&&mode==='online'&&remote){snapT+=dt;if(snapT>=.03){snapT=0;sendSnap()}}
   draw();requestAnimationFrame(loop);
 }
 
@@ -1383,7 +1384,8 @@ addEventListener('keyup',e=>{
     if(e.code===q.through)passUp('through',1);
   }
 });
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;if(state==='play'||state==='set')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&guest)gReleaseAll()});
+addEventListener('blur',()=>{if(guest)gReleaseAll();for(const k in keys)keys[k]=false;if(state==='play'||state==='set')pause()});
 $('start').onclick=start;$('train').onclick=startDrill;$('who').onchange=e=>drill.slot=+e.target.value;$('quit').onclick=quit;
 $('tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;note='';renderShop()}};
 $('eras').onclick=e=>{if(e.target.dataset.e){era=e.target.dataset.e;renderShop()}};
@@ -1451,7 +1453,8 @@ $('bThru').onpointerup=$('bThru').onpointercancel=()=>passUp('through',0);
 
 // ================= ONLINE =================
 const net={ws:null,role:null,code:'',stat:''};
-let guest=false,remote=null,snapT=0,gSnap=null,gHeld={},gLast={stick:'',curve:false},snapN=0;
+function unfocus(){const a=document.activeElement;if(a&&a!==document.body)a.blur()}
+let idle0=9,idle1=9,guest=false,remote=null,snapT=0,gSnap=null,gHeld={},gLast={stick:'',curve:false},snapN=0;
 const defSrv=()=>{try{const v=localStorage.getItem('bd7srv');if(v)return v}catch(e){}return /^https?:/.test(location.protocol)?(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws':'wss://ten-app.onrender.com/ws'};
 function oStat(t){net.stat=t;$('oStat').textContent=t}
 function syncOnl(){
@@ -1495,7 +1498,7 @@ function netMsg(m){
   else if(m.t==='wait')oStat('Đang tìm đối thủ…');
   else if(m.t==='err')oStat(m.m||'Lỗi.');
   else if(m.t==='start'){
-    net.role=m.role;
+    net.role=m.role;unfocus();
     if(m.role==='guest'){
       guest=true;oStat('Đã vào phòng, chờ chủ phòng bắt đầu…');
       document.querySelector('#hud .t1').textContent='ĐỎ';document.querySelector('#hud .t2').textContent='BẠN (XANH)';
@@ -1512,7 +1515,7 @@ function mkRemote(h){
   const roster=ROLE.map((pos,i)=>{const c=ALL[h.ids[i]];if(!c||c.pos!==pos)return ALL[BASE[i]];const l=Math.max(0,Math.min(5,lv[c.id]|0));return {...c,r:c.r0+l}});
   return {roster,form:[0,1,2].includes(h.form)?h.form:0,tac:TAC[h.tac]!==undefined?TAC[h.tac]:0,name:String(h.name||'Khách').slice(0,20)};
 }
-const ACTS=['L','R','U','Dn','sprint','curve','shoot','ground','lob','through','tackle'];
+const ACTS=['L','R','U','Dn','sprint','curve','shoot','ground','lob','through','tackle','tlob'];
 function onRel(d){
   if(!d||typeof d!=='object')return;
   if(net.role==='host'){
@@ -1526,9 +1529,9 @@ function onRel(d){
       if(code)rkeys[code]=dn;
       if(dn){
         if(d.a==='tackle')tackleKey(1);else if(d.a==='shoot')shootDown(1);
-        else if(d.a==='ground'||d.a==='lob'||d.a==='through')passDown(d.a,1);
+        else if(d.a==='ground'||d.a==='lob'||d.a==='through'||d.a==='tlob')passDown(d.a,1);
       }else{
-        if(d.a==='shoot')shootUp(1);else if(d.a==='ground'||d.a==='lob'||d.a==='through')passUp(d.a,1);
+        if(d.a==='shoot')shootUp(1);else if(d.a==='tlob')passUp('through',1);else if(d.a==='ground'||d.a==='lob'||d.a==='through')passUp(d.a,1);
       }
     }else if(d.k==='pg')rel({k:'pn',t:d.t});
     else if(d.k==='s'){rstick.x=clamp(+d.x||0,-1,1);rstick.y=clamp(+d.y||0,-1,1)}
@@ -1536,7 +1539,7 @@ function onRel(d){
     if(d.k==='init')gInit(d);
     else if(d.k==='st')gApply(d);
     else if(d.k==='ev')snd(d.e);
-    else if(d.k==='pn'){gPing=Math.round(performance.now()-d.t);$('ping').textContent=gPing+' ms'}
+    else if(d.k==='pn'){gPing=Math.round(performance.now()-d.t);$('ping').textContent=gPing+' ms · rung '+Math.round(gJit)}
     else if(d.k==='end'){
       state='over';score=[d.sc[0],d.sc[1]];tab='match';
       const r=d.sc[1]>d.sc[0]?'🏆 Bạn thắng!':d.sc[1]<d.sc[0]?'Đối thủ thắng':'Hòa!';
@@ -1552,7 +1555,7 @@ function sendInit(){
 function sendSnap(){
   if(++snapN%60===0)sendInit();
   const o=ball.owner?players.indexOf(ball.owner):-1;
-  rel({k:'st',s:state,tm:rd(time),sc:[score[0],score[1]],pn:score.pen||null,po:[rd(poss[0]),rd(poss[1])],cd:cards,ms:msg,
+  rel({k:'st',T:Math.round(performance.now()),s:state,tm:rd(time),sc:[score[0],score[1]],pn:score.pen||null,po:[rd(poss[0]),rd(poss[1])],cd:cards,ms:msg,
     set:SET?[SET.type,SET.team]:null,fp:foulP&&state==='card'?{x:rd(foulP.x),y:rd(foulP.y),card:foulP.card}:null,
     ch:[rd(charge),rd(charge2)],c:[players.indexOf(ctrl),players.indexOf(ctrl2)],
     b:[ri(ball.x),ri(ball.y),ri(ball.vx||0),ri(ball.vy||0),rd(ball.air||0),rd(ball.airMax||0),ball.power?1:0,ball.curveT>0?1:0,ball.swerve>0?1:0,rd(ball.spin||0),o],
@@ -1560,6 +1563,8 @@ function sendSnap(){
 }
 // ---- guest: nhận / vẽ ----
 function gInit(d){
+  if(players.length===d.pl.length&&players.every((p,k)=>p.name===d.pl[k][2]&&p.t===d.pl[k][0]&&p.i===d.pl[k][1]&&p.nx!==undefined))return;
+  gBuf=[];gOff=null;
   const old=players;
   players=d.pl.map((e,k)=>{const o=old[k];return {t:e[0],i:e[1],name:e[2],r:e[3],gk:!!e[4],trait:e[5]||undefined,skills:[],cds:{},x:o?o.x:W/2,y:o?o.y:CY,nx:o?o.x:W/2,ny:o?o.y:CY,fx:e[0]?-1:1,fy:0,lunge:0,stun:0,cd:0,hold:0,boostT:0}});
   if(!ball||!ball.x)ball={x:W/2,y:CY,vx:0,vy:0,air:0,airMax:0};
@@ -1568,46 +1573,71 @@ function gInit(d){
 function gApply(d){
   if(!players.length||d.p.length!==players.length)return;
   if(d.s==='over'||d.s==='menu')return;
-  gSnap=d;state=d.s;time=d.tm;score=[d.sc[0],d.sc[1]];score.pen=d.pn;poss=d.po;cards=d.cd;msg=d.ms;
+  gSnap=d;gBuf.push(d);if(gBuf.length>30)gBuf.shift();{const o=performance.now()-d.T;if(gOff===null||o<gOff)gOff=o;else gOff+=(o-gOff)*.02;gJit+=(Math.abs(o-gOff)-gJit)*.05}
+  state=d.s;time=d.tm;score=[d.sc[0],d.sc[1]];score.pen=d.pn;poss=d.po;cards=d.cd;msg=d.ms;
   SET=d.set?{type:d.set[0],team:d.set[1]}:null;foulP=d.fp;charge=d.ch[1];charge2=d.ch[0];
   if($('overlay').hidden===false&&d.s!=='paused')$('overlay').hidden=true;
+  if(d.s==='play'||d.s==='ready')unfocus();
   syncOnl();
   const b=d.b;ball.nx=b[0];ball.ny=b[1];ball.vx=b[2];ball.vy=b[3];ball.air=b[4];ball.airMax=b[5];ball.power=!!b[6];ball.curveT=b[7];ball.swerve=b[8];ball.spin=b[9];ball.owner=b[10]>=0?players[b[10]]:null;
-  if(ball.x===undefined||Math.hypot(ball.nx-ball.x,ball.ny-ball.y)>350){ball.x=ball.nx;ball.y=ball.ny}
+  if(ball.x===undefined){ball.x=ball.nx;ball.y=ball.ny}
   d.p.forEach((e,k)=>{const p=players[k];p.nx=e[0];p.ny=e[1];p.fx=e[2];p.fy=e[3];p.lunge=e[4]?1:0;p.kind=e[4]===2?'slide':'stand';p.diveT=e[5];p.dvd=e[6];p.off=!!e[7];p.say=e[8];p.sayT=e[9];p.boostT=e[10]?1:0;
-    if(Math.hypot(p.nx-p.x,p.ny-p.y)>320)p.x=p.nx,p.y=p.ny});
+    if(p.x===undefined||Math.hypot(p.nx-p.x,p.ny-p.y)>600)p.x=p.nx,p.y=p.ny});
   ctrl=players[d.c[1]]||ctrl;ctrl2=players[d.c[0]]||null;
 }
 function gInput(){
   const m=KMAP.one;let x=(keys[m.R]?1:0)-(keys[m.L]?1:0)+stick.x,y=(keys[m.Dn]?1:0)-(keys[m.U]?1:0)+stick.y;
   const d=Math.hypot(x,y);return d>1?{x:x/d,y:y/d}:{x,y};
 }
-let gPing=0;
+let gPing=0,gBuf=[],gOff=null,gJit=0;
+function gSample(){
+  const n=gBuf.length;if(!n)return null;
+  const rt=performance.now()-(gOff||0)-clamp(75+gJit*2.5,90,300);
+  if(rt<=gBuf[0].T)return{a:gBuf[0],b:gBuf[0],t:0};
+  for(let i=n-1;i>0;i--){if(gBuf[i-1].T<=rt){const A=gBuf[i-1],B=gBuf[i];if(rt>=B.T)return{a:B,b:B,t:0};return{a:A,b:B,t:(rt-A.T)/Math.max(1,B.T-A.T)}}}
+  return{a:gBuf[n-1],b:gBuf[n-1],t:0};
+}
 function guestUpdate(dt){
-  const k=1-Math.exp(-dt*30);
+  const k=1-Math.exp(-dt*12);
   const me=ctrl,i=gInput(),moving=Math.hypot(i.x,i.y)>.1&&state==='play'&&me&&!me.off&&!me.lunge&&!(me.diveT>0)&&!(ball.owner!==me&&(keys[KMAP.one.shoot]||touchD));
-  for(const p of players){
-    if(p.nx===undefined)continue;
-    if(p.off){p.x=p.y=-999;continue}
+  const S=gSample();
+  players.forEach((p,j)=>{
+    if(p.nx===undefined)return;
+    if(p.off){p.x=p.y=-999;return}
     if(p===me&&moving){
-      // dự đoán phía khách: chạy ngay theo phím, chỉ kéo về nếu lệch xa so với máy chủ phòng
+      // dự đoán phía khách: chạy ngay theo phím; chỉ chỉnh khi lệch vượt mức độ trễ cho phép
       const fast=keys[KMAP.one.sprint]||Math.hypot(stick.x,stick.y)>.92;
       const sp=speedOf(p)*(p.boostT>0?1.45:1)*(fast?1.28:1)*(ball.owner===p?.93:1);
       const n=norm(i.x,i.y);p.fx=n.x;p.fy=n.y;
       p.x=clamp(p.x+i.x*sp*dt,14,W-14);p.y=clamp(p.y+i.y*sp*dt,14,H-14);
-      const ex=p.nx-p.x,ey=p.ny-p.y,e=Math.hypot(ex,ey);
-      if(e>220){p.x=p.nx;p.y=p.ny}else if(e>55){p.x+=ex*dt*5;p.y+=ey*dt*5}
-    }else{p.x+=(p.nx-p.x)*k;p.y+=(p.ny-p.y)*k}
+      const ex=p.nx-p.x,ey=p.ny-p.y,e=Math.hypot(ex,ey),lim=Math.max(90,sp*((gPing||80)/1000+.15)*1.4);
+      if(e>lim*3.5){p.x=p.nx;p.y=p.ny}else if(e>lim){const c=(e-lim)/e*Math.min(1,dt*6);p.x+=ex*c;p.y+=ey*c}
+      return;
+    }
+    if(p===me||!S){p.x+=(p.nx-p.x)*k;p.y+=(p.ny-p.y)*k;return}
+    const A=S.a.p[j],B=S.b.p[j];
+    if(!A||!B){p.x=p.nx;p.y=p.ny;return}
+    if(Math.hypot(B[0]-A[0],B[1]-A[1])>320){p.x=B[0];p.y=B[1];return}
+    p.x=A[0]+(B[0]-A[0])*S.t;p.y=A[1]+(B[1]-A[1])*S.t;
+  });
+  if(ball.nx!==undefined){
+    if(ball.owner){ball.x=ball.owner.x+ball.owner.fx*18;ball.y=ball.owner.y+ball.owner.fy*18}
+    else if(S){const A=S.a.b,B=S.b.b;if(Math.hypot(B[0]-A[0],B[1]-A[1])>350){ball.x=B[0];ball.y=B[1]}else{ball.x=A[0]+(B[0]-A[0])*S.t;ball.y=A[1]+(B[1]-A[1])*S.t}}
+    else{ball.x=ball.nx;ball.y=ball.ny}
   }
-  if(ball.nx!==undefined){if(ball.owner){ball.x=ball.owner.x+ball.owner.fx*18;ball.y=ball.owner.y+ball.owner.fy*18}else{const kb=Math.min(1,k*1.2);ball.x+=(ball.nx-ball.x)*kb;ball.y+=(ball.ny-ball.y)*kb}}
   const sk=stick.x.toFixed(2)+','+stick.y.toFixed(2);
   if(sk!==gLast.stick){gLast.stick=sk;rel({k:'s',x:+stick.x.toFixed(2),y:+stick.y.toFixed(2)})}
   if(curveTouch!==gLast.curve){gLast.curve=curveTouch;sendAct('curve',curveTouch?1:0)}
   gLast.pt=(gLast.pt||0)+dt;if(gLast.pt>1){gLast.pt=0;rel({k:'pg',t:performance.now()})}
 }
+function gReleaseAll(){for(const k in gHeld){if(gHeld[k]){gHeld[k]=false;if(k==='tl')sendAct('tlob',0);else if(ACTS.includes(k))sendAct(k,0)}}rel({k:'s',x:0,y:0})}
 function sendAct(a,d){rel({k:'a',a,d:d?1:0})}
 function gKey(code,down){
   keys[code]=down;
+  if(code===KMAP.one.through){
+    if(down&&keys.KeyQ){gHeld.tl=true;if(!gHeld.through){gHeld.through=true}return sendAct('tlob',1)}
+    if(!down&&gHeld.tl){gHeld.tl=false;gHeld.through=false;return sendAct('tlob',0)}
+  }
   for(const a of ACTS){
     if(KMAP.one[a]===code){
       if(gHeld[a]===down)continue;gHeld[a]=down;sendAct(a,down);
@@ -1618,8 +1648,8 @@ $('oCreate').onclick=()=>netOpen(()=>netSend({t:'create'}));
 $('oJoin').onclick=()=>{const c=$('oCode').value.trim().toUpperCase();if(!c){oStat('Nhập mã phòng.');return}netOpen(()=>netSend({t:'join',code:c}))};
 $('oQuick').onclick=()=>netOpen(()=>netSend({t:'quick'}));
 $('oLeave').onclick=()=>{netSend({t:'leave'});if(state!=='menu'&&state!=='over'||guest||net.role)netLeft('Đã rời phòng.');else netClose();oStat('Đã rời phòng.')};
-$('oCode').onkeydown=e=>{if(e.key==='Enter')$('oJoin').click();e.stopPropagation()};
-$('srv').onkeydown=e=>e.stopPropagation();
+$('oCode').onkeydown=e=>{if(e.key==='Enter')$('oJoin').click();if(!$('overlay').hidden)e.stopPropagation()};
+$('srv').onkeydown=e=>{if(!$('overlay').hidden)e.stopPropagation()};
 
 reset(0);renderShop();$('quit').hidden=true;requestAnimationFrame(loop);cloudInit();
 </script>

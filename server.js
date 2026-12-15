@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const INDEX = path.join(__dirname, 'index.html');
 const MAX_MSG = 64 * 1024;
-const LAG = +process.env.LAG || 0; // chỉ dùng để thử mạng chậm, bình thường để trống
+const LAG = +process.env.LAG || 0, JIT = +process.env.JIT || 0; // chỉ dùng để thử mạng chậm, bình thường để trống
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 const server = http.createServer((req, res) => {
@@ -83,7 +83,13 @@ class Conn {
       const room = this.room && rooms.get(this.room);
       if (!room) return;
       const peer = this.role === 'host' ? room.guest : room.host;
-      if (peer) { const out = JSON.stringify({ t: 'r', d: m.d }); if (LAG) setTimeout(() => peer.sendRaw(out), LAG); else peer.sendRaw(out); }
+      if (peer) {
+        const out = text; // chuyển nguyên văn, không phân tích lại để đỡ tốn CPU
+        if (LAG || JIT) { // giả lập mạng chậm và rung (vẫn giữ đúng thứ tự gói tin)
+          const at = Math.max(Date.now() + LAG + Math.random() * JIT, peer._last || 0);
+          peer._last = at; setTimeout(() => peer.sendRaw(out), at - Date.now());
+        } else peer.sendRaw(out);
+      }
       return;
     }
     if (m.t === 'create') { this.leave(); const code = newCode(); rooms.set(code, { host: this, guest: null }); this.room = code; this.role = 'host'; this.send({ t: 'created', code }); }

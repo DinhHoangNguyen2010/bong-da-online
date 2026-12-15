@@ -73,6 +73,60 @@ button:active:not(:disabled){transform:translateY(0)}
 #pauseBtn,#snd{padding:6px 12px;font-size:13px;font-weight:600}
 #snd{margin-left:2px}
 
+
+/* Upgraded Broadcast Polish & In-Match Chat */
+#hud{
+  flex-wrap:wrap;display:flex;justify-content:center;align-items:center;gap:10px;
+  padding:8px 14px 6px;font-weight:700;font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,rgba(4,12,8,0.92),rgba(8,22,15,0.55));
+  border-bottom:1px solid rgba(255,255,255,0.12);
+  backdrop-filter:blur(10px);
+}
+#score{
+  font-size:23px;letter-spacing:1.2px;font-weight:800;
+  background:linear-gradient(180deg,#1f3128,#0a120e);
+  border:1px solid var(--border-gold);
+  box-shadow:0 3px 14px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.14);
+  padding:3px 18px;border-radius:10px;color:#fff;
+}
+#statStrip{
+  display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
+  padding:3px 12px 5px;font-size:11px;font-weight:700;color:var(--text-muted);
+  background:rgba(5,12,9,0.62);border-bottom:1px solid rgba(255,255,255,0.06);
+}
+#statStrip[hidden]{display:none}
+#statStrip b{color:#fff}
+#chatWrap{
+  position:fixed;left:12px;bottom:64px;z-index:15;width:min(340px,calc(100vw - 24px));
+  display:flex;flex-direction:column;gap:6px;pointer-events:none;
+}
+#chatLog{
+  display:flex;flex-direction:column;gap:4px;max-height:132px;overflow:hidden;
+}
+.chatMsg{
+  background:rgba(7,18,13,0.82);border:1px solid rgba(255,255,255,0.1);
+  border-left:3px solid var(--gold);border-radius:8px;padding:4px 9px;
+  font-size:12px;line-height:1.35;color:#eef6f0;backdrop-filter:blur(6px);
+  animation:fadeInChat .16s ease;
+}
+.chatMsg.red{border-left-color:#ff7a6e}
+.chatMsg.blue{border-left-color:#68b5ff}
+.chatMsg .whoTag{font-weight:800;margin-right:5px;color:var(--gold-bright)}
+.chatMsg.red .whoTag{color:#ff897e}
+.chatMsg.blue .whoTag{color:#7cc0ff}
+@keyframes fadeInChat{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#chatBox{
+  display:flex;align-items:center;gap:6px;pointer-events:auto;
+  background:rgba(8,20,14,0.94);border:1px solid var(--border-gold);
+  border-radius:10px;padding:5px 8px;box-shadow:0 8px 24px rgba(0,0,0,0.55);
+}
+#chatBox[hidden]{display:none}
+#chatInput{
+  flex:1;min-width:0;background:transparent;border:none;outline:none;
+  color:#fff;font:inherit;font-size:13px;
+}
+#chatHint{font-size:11px;color:var(--text-muted);white-space:nowrap}
+
 /* Possession Bar */
 #possWrap{
   display:flex;align-items:center;justify-content:center;gap:10px;
@@ -246,6 +300,7 @@ body.two #touch{display:none!important}
 </style>
 <div id="hud"><span class="t1">BẠN</span><span id="score">0 - 0</span><span class="t2">MÁY</span><span id="time">2:00</span><span id="cards"></span><span id="ping" class="fine" style="font-size:11px;opacity:.8"></span><button id="snd" aria-label="Âm thanh">🔊</button><button id="pauseBtn">Dừng</button></div>
 <div id="possWrap"><span class="t1" id="p1Pct">50%</span><div id="possBar"><div id="possFill"></div></div><span class="t2" id="p2Pct">50%</span></div>
+<div id="statStrip" hidden><span>Sút: <b id="stShots">0 - 0</b></span><span>Chuyền: <b id="stPass">0 - 0</b></span><span>Tắc bóng: <b id="stTackle">0 - 0</b></span><span id="chatTip">Bấm <b>/</b> để chat</span></div>
 <div id="wrap">
   <canvas id="c"></canvas>
   <div id="overlay"><div id="card">
@@ -290,6 +345,13 @@ body.two #touch{display:none!important}
 </div>
 <div id="bar"><button data-n="1"></button><button data-n="2"></button><button data-n="3"></button><button data-n="4"></button><button data-n="5"></button></div>
 <div id="touch"><div id="stick"><div id="knob"></div></div><div id="btns"><button id="bLob">BỔNG<br>(A)</button><button id="bThru">CHỌC<br>(W)</button><button id="bCurve">SÚT<br>XOÁY</button><button id="bPass">SỆT<br>/ĐỔI</button><button id="bShoot">SÚT<br>/XOẠC</button><button id="bTackle">TẮC</button></div></div>
+<div id="chatWrap" aria-live="polite">
+  <div id="chatLog"></div>
+  <form id="chatBox" hidden onsubmit="return false">
+    <input id="chatInput" maxlength="120" placeholder="Nhập tin nhắn… (Enter gửi &amp; đóng, Esc hủy)" autocomplete="off">
+    <span id="chatHint">Enter · Esc</span>
+  </form>
+</div>
 <script>
 const W=1920,H=1160,GH=112,CY=H/2,MATCH=150,N=7,BOXD=270,BOXH=300,PEN=180;
 const SX=W/1600,SY=H/1000;
@@ -298,6 +360,46 @@ const cv=$('c'),g=cv.getContext('2d');
 const LEVELS=[{spd:.97,err:55,think:.45,steal:3.4,react:.2,dive:250},{spd:1.06,err:26,think:.25,steal:6.5,react:.1,dive:350},{spd:1.15,err:11,think:.13,steal:11,react:.05,dive:460}];
 const FORM=[[45,500],[355,305],[355,695],[620,170],[480,500],[620,830],[730,640]].map(([x,y])=>[x*SX,y*SY]);
 const ROLE=['GK','DF','DF','MF','MF','MF','FW'],NUM=[1,4,5,7,8,11,9];
+let matchStats={shots:[0,0],passes:[0,0],tackles:[0,0]};
+let botTeam0=false;
+let chatOpen=false;
+const chatLogEl=$('chatLog'),chatBoxEl=$('chatBox'),chatInputEl=$('chatInput');
+function pushChat(sender,text,cls=''){
+  const clean=String(text||'').trim().slice(0,120);
+  if(!clean)return;
+  const row=document.createElement('div');
+  row.className='chatMsg'+(cls?' '+cls:'');
+  row.innerHTML=`<span class="whoTag">${esc(sender)}:</span><span>${esc(clean)}</span>`;
+  chatLogEl.appendChild(row);
+  while(chatLogEl.children.length>5)chatLogEl.removeChild(chatLogEl.firstChild);
+  clearTimeout(row._rm);
+  row._rm=setTimeout(()=>{if(row.parentNode)row.remove()},9000);
+}
+function openChat(){
+  if(chatOpen)return;
+  chatOpen=true;
+  for(const k in keys)keys[k]=false;
+  for(const k in rkeys)rkeys[k]=false;
+  charge=-1;charge2=-1;
+  chatBoxEl.hidden=false;
+  chatInputEl.value='';
+  setTimeout(()=>chatInputEl.focus(),0);
+}
+function closeChat(sendMsg=false){
+  if(!chatOpen)return;
+  const txt=chatInputEl.value.trim();
+  chatOpen=false;
+  chatBoxEl.hidden=true;
+  chatInputEl.value='';
+  chatInputEl.blur();
+  if(sendMsg&&txt){
+    const myName=save.coach||cloud.name||(guest?'Khách (Xanh)':'Chủ phòng (Đỏ)');
+    const myCls=guest?'blue':'red';
+    pushChat(myName,txt,myCls);
+    if(mode==='online'&&(net.ws||p2p))rel({k:'chat',who:myName,txt,cls:myCls});
+  }
+}
+
 let level=1,players=[],ball,score=[0,0],poss=[0,0],time=MATCH,state='menu',timer=0,msg='',ctrl=null,charge=-1,chargeType='shoot',last=0,SET=null,pend=null,foulP=null,cards={y:[0,0],r:[0,0]},yc={},reds=[new Set(),new Set()],practice=false,drill={slot:6,shots:0,goals:0},curveTouch=false,lock=0,sinceSwitch=0,receiver=null,cam=null,reward=0,twoP=false,ctrl2=null,charge2=-1,chargeType2='shoot',touchD=false,sw2=0,mode='play',cupEt=false,muted=false,rec=[],rp=null,volleyBuff={p:null,t:0};
 const keys={},stick={x:0,y:0};
 const KMAP={
@@ -569,6 +671,9 @@ function reset(kick){
 }
 
 function kickBall(p,tx,ty,power){
+  if(!practice&&state==='play'&&p&&!p.gk&&Math.hypot(tx-p.x,ty-p.y)>120&&power>=560&&Math.abs(ty-CY)<GH+45){
+    matchStats.shots[p.t]=(matchStats.shots[p.t]||0)+1;
+  }
   if(state==='set'){state='play';SET=null}
   snd('kick');
   const d=norm(tx-p.x,ty-p.y);
@@ -630,6 +735,14 @@ function switchTo(p){
 function autoSwitch(dt){
   lock=Math.max(0,lock-dt);sinceSwitch+=dt;sw2+=dt;
   idle0=Math.hypot(input(0).x,input(0).y)>.1?0:idle0+dt;idle1=twoP&&Math.hypot(input(1).x,input(1).y)>.1?0:idle1+dt;
+  if(botTeam0&&state==='play'){
+    const own=ball.owner;
+    if(own&&own.t===1&&!own.gk&&own!==ctrl)ctrl=own;
+    else if(!own||own.t===0){
+      const best1=players.filter(q=>q.t===1&&!q.gk&&!q.off).sort((a,b)=>dist(a,ball)-dist(b,ball))[0];
+      if(best1&&dist(best1,ball)<dist(ctrl,ball)-65)ctrl=best1;
+    }
+  }
   const o=ball.owner;
   if(o){receiver=null;if(o.t===0&&!o.gk){switchTo(o);lock=0}}
   if(twoP&&o&&o.t===1&&!o.gk)switchTo(o);
@@ -698,7 +811,7 @@ function contact(p,o){
   const fp=behind?(slide?.7:.45):clean?(slide?.04:.02):(slide?.5:.28);
   p.lunge=0;
   if(Math.random()<fp*(tk?.5:1))return foul(p,o,{slide,behind,clean});
-  if(clean){if(p.t===0&&!isVs())addP('tackle',1);snd('tackle');ball.owner=p;p.hold=0;p.safe=.7;p.cd=Math.min(p.cd,.2);o.cd=.6;o.stun=.3;o.hold=0;if(o===ctrl)charge=-1;if(o===ctrl2)charge2=-1}
+  if(clean){if(!practice&&state==='play')matchStats.tackles[p.t]=(matchStats.tackles[p.t]||0)+1;if(p.t===0&&!isVs())addP('tackle',1);snd('tackle');ball.owner=p;p.hold=0;p.safe=.7;p.cd=Math.min(p.cd,.2);o.cd=.6;o.stun=.3;o.hold=0;if(o===ctrl)charge=-1;if(o===ctrl2)charge2=-1}
   else{p.stun=.5;o.safe=.5}
 }
 function foul(p,o,i){
@@ -920,6 +1033,7 @@ function userPass(type,side=0,ch=0.35){
   if(type==='tlob'){ball.tgt={x,y};ball.lobPass=best;lock=Math.max(lock,2.2)}
   else if(type!=='lob')ball.tgt=type==='through'?{x,y}:best;
   if(thr)best.boostT=1.3;
+  if(!practice&&state==='play')matchStats.passes[p.t]=(matchStats.passes[p.t]||0)+1;
 }
 function slideKey(side=0){
   const p=humanOf(side);
@@ -1027,7 +1141,7 @@ function aiPass(p,pressed,strong){
   pick(m);return true;
 }
 function ai(p,dt,chasers){
-  const L=p.t?LEVELS[level]:LEVELS[1],sp=175*L.spd*boost(p,.006),dir=dirOf(p.t),own=ball.owner;
+  const L=(p.t||(botTeam0&&state==='play'))?LEVELS[level]:LEVELS[1],sp=175*L.spd*boost(p,.006),dir=dirOf(p.t),own=ball.owner;
   if(p.gk){
     const gx=p.t?W-26:26;
     const rushKey=p.t===0?(keys[KM().through]&&!(twoP&&false)):(twoP&&K1()[KMAP.p2.through]);
@@ -1205,7 +1319,7 @@ function update(dt){
     if(p.lunge>0){
       p.lunge-=dt;move(p,p.fx,p.fy,p.kind==='slide'?470:340,dt);
       if(p.lunge<=0)p.stun=p.kind==='slide'?(p.t?.55:.35):.14; // xoạc hụt phải đứng dậy
-    }else if(p===ctrl||(twoP&&p===ctrl2))humanMove(p,p===ctrl?0:1,dt);
+    }else if((p===ctrl&&!(botTeam0&&p.t===0))||(twoP&&p===ctrl2))humanMove(p,p===ctrl?0:1,dt);
     else if(p===receiver&&!ball.owner)goTo(p,ball.tx,ball.ty,speedOf(p)*1.15,dt);
     else ai(p,dt,chasers)
   }
@@ -1376,7 +1490,7 @@ function start(){
   practice=false;twoP=isVs();document.body.classList.toggle('two',twoP);cupEt=false;rec=[];rp=null;
   if(mode==='cup'){level=CUP[save.cup.round].lvl}
   cam=null;makeRoster();SET=null;pend=null;foulP=null;cards={y:[0,0],r:[0,0]};yc={};reds=[new Set(),new Set()];
-  score=[0,0];poss=[0,0];score.pen=null;time=MATCH;reset(0);state='ready';snd('whistle');timer=1;$('overlay').hidden=true;unfocus();
+  score=[0,0];poss=[0,0];matchStats={shots:[0,0],passes:[0,0],tackles:[0,0]};botTeam0=false;score.pen=null;time=MATCH;reset(0);state='ready';snd('whistle');timer=1;$('overlay').hidden=true;unfocus();
   if(mode==='online')sendInit();
 }
 
@@ -1387,6 +1501,14 @@ function circle(x,y,r,fill,stroke,w){
 }
 function line(x1,y1,x2,y2,c,w){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
 function drawBall(){
+  if(!ball.owner&&ball.tgt&&ball.tgt.x!=null&&ball.tgt.y!=null){
+    g.save();
+    g.strokeStyle='rgba(255,226,122,0.75)';
+    g.fillStyle='rgba(255,226,122,0.14)';
+    g.lineWidth=2.5;
+    g.beginPath();g.ellipse(ball.tgt.x,ball.tgt.y+4,22,11,0,0,7);g.fill();g.stroke();
+    g.restore();
+  }
   g.fillStyle='#0004';g.beginPath();g.ellipse(ball.x+2,ball.y+11,9,4,0,0,7);g.fill();
   const h=ball.air>0&&!ball.owner?Math.sin(Math.PI*ball.air/ball.airMax)*55:0;
   const by=ball.y+3-h,rad=8+h*.05;
@@ -1518,6 +1640,10 @@ function draw(){
   $('score').textContent=practice?drill.goals+' bàn / '+drill.shots+' sút':score[0]+' - '+score[1];
   for(const e of document.querySelectorAll('#hud .t1,#hud .t2'))e.hidden=practice;
   const sec=Math.ceil(time);$('time').textContent=practice?'Tập':Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+  $('statStrip').hidden=practice||state==='menu';
+  $('stShots').textContent=matchStats.shots[0]+' - '+matchStats.shots[1];
+  $('stPass').textContent=matchStats.passes[0]+' - '+matchStats.passes[1];
+  $('stTackle').textContent=matchStats.tackles[0]+' - '+matchStats.tackles[1];
 }
 let rawDt=.016,gFps=60;
 function loop(now){
@@ -1527,7 +1653,21 @@ function loop(now){
   draw();requestAnimationFrame(loop);
 }
 
+chatInputEl.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Enter'){e.preventDefault();closeChat(true)}
+  else if(e.key==='Escape'){e.preventDefault();closeChat(false)}
+});
 addEventListener('keydown',e=>{
+  if(chatOpen){
+    if(e.key==='Escape'){e.preventDefault();closeChat(false)}
+    return;
+  }
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&$('overlay').hidden){
+    e.preventDefault();
+    openChat();
+    return;
+  }
   if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Slash'||e.code==='Quote')e.preventDefault();
   if(guest){if(!e.repeat)gKey(e.code,true);return}
   keys[e.code]=true;
@@ -1723,6 +1863,19 @@ function netLeft(msg){
   oStat(msg);syncOnl();
 }
 function netMsg(m){
+  if(m.t==='host_takeover'){
+    guest=false;
+    net.role='host';
+    botTeam0=true;
+    twoP=false;
+    document.body.classList.remove('two');
+    document.querySelector('#hud .t1').textContent='BOT (ĐỎ)';
+    document.querySelector('#hud .t2').textContent='BẠN (XANH)';
+    $('ping').textContent='Bot tiếp quản đội Đỏ';
+    pushChat('Hệ thống','Chủ phòng đã thoát — AI Bot tiếp quản Đội Đỏ, trận đấu tiếp tục!','');
+    syncOnl();
+    return;
+  }
   if(m.t==='created'){net.code=m.code;oStat('Mã phòng: '+m.code+' · gửi mã này cho bạn bè, đang chờ họ vào…');syncOnl()}
   else if(m.t==='wait')oStat('Đang tìm đối thủ…');
   else if(m.t==='err')oStat(m.m||'Lỗi.');
@@ -1747,6 +1900,8 @@ function mkRemote(h){
 }
 const ACTS=['L','R','U','Dn','sprint','curve','shoot','ground','lob','through','tackle','tlob'];
 function onRel(d){
+  if(!d||typeof d!=='object')return;
+  if(d.k==='chat'){pushChat(d.who||'Đối thủ',d.txt,d.cls||'');return;}
   if(!d||typeof d!=='object')return;
   if(d.k==='sdp'||d.k==='ice')return p2pSig(d);
   if(net.role==='host'){
@@ -1791,7 +1946,7 @@ function sendSnap(){
     set:SET?[SET.type,SET.team]:null,fp:foulP&&state==='card'?{x:rd(foulP.x),y:rd(foulP.y),card:foulP.card}:null,
     sk:ctrl2?[ctrl2.skills,[1,2,3,4,5].map(n=>rd(ctrl2.cds[n]||0))]:null,
     ch:[rd(charge),rd(charge2)],c:[players.indexOf(ctrl),players.indexOf(ctrl2)],
-    b:[ri(ball.x),ri(ball.y),ri(ball.vx||0),ri(ball.vy||0),rd(ball.air||0),rd(ball.airMax||0),ball.power?1:0,ball.curveT>0?1:0,ball.swerve>0?1:0,rd(ball.spin||0),o],
+    b:[ri(ball.x),ri(ball.y),ri(ball.vx||0),ri(ball.vy||0),rd(ball.air||0),rd(ball.airMax||0),ball.power?1:0,ball.curveT>0?rd(ball.curve||0):0,ball.swerve>0?1:0,rd(ball.spin||0),o,ball.tgt?ri(ball.tgt.x):0,ball.tgt?ri(ball.tgt.y):0,ball.damp?1:0],
     p:players.map(p=>[ri(p.x),ri(p.y),rd(p.fx),rd(p.fy),p.lunge>0?(p.kind==='slide'?2:1):0,rd(p.diveT>0?p.diveT:0),p.dvd||0,p.off?1:0,p.sayT>0?(p.say||''):'',rd(p.sayT>0?p.sayT:0),p.boostT>0?1:0])});
 }
 // ---- guest: nhận / vẽ ----
@@ -1815,7 +1970,7 @@ function gApply(d){
   if($('overlay').hidden===false&&d.s!=='paused')$('overlay').hidden=true;
   if(d.s==='play'||d.s==='ready')unfocus();
   syncOnl();
-  const b=d.b;ball.nx=b[0];ball.ny=b[1];ball.vx=b[2];ball.vy=b[3];ball.air=b[4];ball.airMax=b[5];ball.power=!!b[6];ball.curveT=b[7];ball.swerve=b[8];ball.spin=b[9];ball.owner=b[10]>=0?players[b[10]]:null;
+  const b=d.b;ball.nx=b[0];ball.ny=b[1];ball.vx=b[2];ball.vy=b[3];ball.air=b[4];ball.airMax=b[5];ball.power=!!b[6];ball.curve=b[7]||0;ball.curveT=b[7]?0.45:0;ball.swerve=b[8];ball.spin=b[9];ball.owner=b[10]>=0?players[b[10]]:null;ball.tgt=(b[11]||b[12])?{x:b[11],y:b[12]}:null;ball.damp=!!b[13];
   if(ball.x===undefined){ball.x=ball.nx;ball.y=ball.ny}
   d.p.forEach((e,k)=>{const p=players[k];p.nx=e[0];p.ny=e[1];p.fx=e[2];p.fy=e[3];p.lunge=e[4]?1:0;p.kind=e[4]===2?'slide':'stand';p.diveT=e[5];p.dvd=e[6];p.off=!!e[7];p.say=e[8];p.sayT=e[9];p.boostT=e[10]?1:0;
     if(p.x===undefined||Math.hypot(p.nx-p.x,p.ny-p.y)>600)p.x=p.nx,p.y=p.ny});
@@ -1864,9 +2019,34 @@ function guestUpdate(dt){
     ball.owner=C[10]>=0?players[C[10]]:null;ball.air=A[4]+(B[4]-A[4])*S.t;ball.airMax=C[5];ball.power=!!C[6];ball.curveT=C[7]?0.5:0;ball.swerve=C[8];ball.spin=C[9];ball.vx=C[2];ball.vy=C[3];
   }
   if(ball.nx!==undefined){
-    if(ball.owner){ball.x=ball.owner.x+ball.owner.fx*18;ball.y=ball.owner.y+ball.owner.fy*18}
-    else if(S){const A=S.a.b,B=S.b.b;if(Math.hypot(B[0]-A[0],B[1]-A[1])>350){ball.x=B[0];ball.y=B[1]}else{ball.x=A[0]+(B[0]-A[0])*S.t;ball.y=A[1]+(B[1]-A[1])*S.t}}
-    else{ball.x+=(ball.nx-ball.x)*k;ball.y+=(ball.ny-ball.y)*k}
+    if(ball.owner){
+      ball.x=ball.owner.x+ball.owner.fx*18;
+      ball.y=ball.owner.y+ball.owner.fy*18;
+      ball.air=0;
+    }else{
+      const spd=Math.hypot(ball.vx||0,ball.vy||0);
+      if(spd>25||Math.abs(ball.curve||0)>0.1){
+        if(ball.curveT>0){
+          const cdt=Math.min(dt,ball.curveT);
+          const sp=spd||1,nx=-ball.vy/sp,ny=ball.vx/sp;
+          ball.vx+=nx*(ball.curve||0)*cdt*0.35;
+          ball.vy+=ny*(ball.curve||0)*cdt;
+          ball.curveT=Math.max(0,ball.curveT-dt);
+        }
+        const drag=Math.exp(-(ball.damp?3.2:0.8)*dt);
+        ball.vx*=drag;ball.vy*=drag;
+        ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+        const dx=ball.nx-ball.x,dy=ball.ny-ball.y,err=Math.hypot(dx,dy);
+        if(err>280){ball.x=ball.nx;ball.y=ball.ny}
+        else if(err>4){const corr=Math.min(1,dt*5.5);ball.x+=dx*corr;ball.y+=dy*corr}
+      }else if(S){
+        const A=S.a.b,B=S.b.b;
+        if(Math.hypot(B[0]-A[0],B[1]-A[1])>350){ball.x=B[0];ball.y=B[1]}
+        else{ball.x=A[0]+(B[0]-A[0])*S.t;ball.y=A[1]+(B[1]-A[1])*S.t}
+      }else{
+        ball.x+=(ball.nx-ball.x)*k;ball.y+=(ball.ny-ball.y)*k;
+      }
+    }
   }
   const sk=stick.x.toFixed(2)+','+stick.y.toFixed(2);
   if(sk!==gLast.stick){gLast.stick=sk;rel({k:'s',x:+stick.x.toFixed(2),y:+stick.y.toFixed(2)})}

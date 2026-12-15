@@ -118,8 +118,21 @@ class Conn {
     const room = this.room && rooms.get(this.room);
     if (room) {
       const peer = this.role === 'host' ? room.guest : room.host;
-      if (peer) { peer.send({ t: 'left' }); peer.room = null; peer.role = null; }
-      rooms.delete(this.room);
+      if (peer && peer.alive) {
+        if (this.role === 'host' && room.guest === peer) {
+          room.host = peer;
+          room.guest = null;
+          peer.role = 'host';
+          peer.send({ t: 'host_takeover' });
+        } else {
+          peer.send({ t: 'left' });
+          peer.room = null;
+          peer.role = null;
+          rooms.delete(this.room);
+        }
+      } else {
+        rooms.delete(this.room);
+      }
     }
     this.room = null; this.role = null;
   }

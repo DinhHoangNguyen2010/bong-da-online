@@ -262,6 +262,37 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 #drill small{width:100%;font-size:12px;color:var(--text-muted)}
 #train{padding:9px 18px;background:linear-gradient(180deg,#3b82f6,#2563eb);font-weight:700}
 
+
+/* Right-side Celebration Bar on Goal */
+#celebBar{
+  position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:16;
+  display:flex;flex-direction:column;gap:7px;width:196px;
+  background:rgba(8,19,13,0.92);border:1px solid var(--border-gold);
+  border-radius:14px;padding:10px;box-shadow:0 14px 36px rgba(0,0,0,0.62);
+  backdrop-filter:blur(10px);
+}
+#celebBar[hidden]{display:none}
+#celebBar .celebTitle{
+  font-size:11.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--gold-bright);text-align:center;padding-bottom:4px;
+  border-bottom:1px solid rgba(255,255,255,0.1);
+}
+.celebBtn{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border-radius:10px;font-size:12.5px;font-weight:700;
+  background:rgba(24,48,36,0.92);border:1px solid rgba(255,255,255,0.14);
+  color:#fff;text-align:left;
+}
+.celebBtn kbd{
+  background:rgba(245,197,66,0.18);border:1px solid var(--border-gold);
+  color:var(--gold-bright);border-radius:6px;padding:1px 6px;font-size:11.5px;font-weight:800;
+}
+.celebBtn.picked{
+  background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+  color:#141414;border-color:#fff8;
+}
+.celebBtn.picked kbd{background:#141414;color:var(--gold-bright);border-color:#141414}
+
 /* Skill Bar & Mobile Touch Controls */
 #bar{
   display:flex;gap:7px;padding:7px 10px;justify-content:center;
@@ -343,6 +374,14 @@ body.two #touch{display:none!important}
     <p class="fine">Chỉ số và giá do game tự đặt, không phải số liệu chính thức. Tiến trình lưu trên trình duyệt này.</p>
   </div></div>
 </div>
+<div id="celebBar" hidden aria-label="Kiểu ăn mừng bàn thắng">
+  <div class="celebTitle">🎉 Ăn mừng (Bấm 1–5)</div>
+  <button class="celebBtn" data-c="1"><span>1. Trượt gối</span><kbd>1</kbd></button>
+  <button class="celebBtn" data-c="2"><span>2. Dang tay bay</span><kbd>2</kbd></button>
+  <button class="celebBtn" data-c="3"><span>3. Lộn nhào</span><kbd>3</kbd></button>
+  <button class="celebBtn" data-c="4"><span>4. Hét lớn / Gồng</span><kbd>4</kbd></button>
+  <button class="celebBtn" data-c="5"><span>5. Tri ân khán giả</span><kbd>5</kbd></button>
+</div>
 <div id="bar"><button data-n="1"></button><button data-n="2"></button><button data-n="3"></button><button data-n="4"></button><button data-n="5"></button></div>
 <div id="touch"><div id="stick"><div id="knob"></div></div><div id="btns"><button id="bLob">BỔNG<br>(A)</button><button id="bThru">CHỌC<br>(W)</button><button id="bCurve">SÚT<br>XOÁY</button><button id="bPass">SỆT<br>/ĐỔI</button><button id="bShoot">SÚT<br>/XOẠC</button><button id="bTackle">TẮC</button></div></div>
 <div id="chatWrap" aria-live="polite">
@@ -360,6 +399,65 @@ const cv=$('c'),g=cv.getContext('2d');
 const LEVELS=[{spd:.97,err:55,think:.45,steal:3.4,react:.2,dive:250},{spd:1.06,err:26,think:.25,steal:6.5,react:.1,dive:350},{spd:1.15,err:11,think:.13,steal:11,react:.05,dive:460}];
 const FORM=[[45,500],[355,305],[355,695],[620,170],[480,500],[620,830],[730,640]].map(([x,y])=>[x*SX,y*SY]);
 const ROLE=['GK','DF','DF','MF','MF','MF','FW'],NUM=[1,4,5,7,8,11,9];
+
+const CELEBRATIONS={
+  1:{name:'Trượt gối',say:'TRƯỢT GỐI!',pose:'slide',color:'#86efac'},
+  2:{name:'Dang tay bay',say:'BAY LÊN NÀO!',pose:'fly',color:'#7dd3fc'},
+  3:{name:'Lộn nhào',say:'LỘN NHÀO!',pose:'flip',color:'#f9a8d4'},
+  4:{name:'Hét lớn / Gồng',say:'SIUUUU!',pose:'roar',color:'#fde047'},
+  5:{name:'Tri ân khán giả',say:'TRI ÂN KHÁN GIẢ!',pose:'wave',color:'#c4b5fd'}
+};
+let celebChoice=0,celebActor=null,celebTimer=0,celebFx=[];
+function spawnCelebFx(x,y,pose,color){
+  for(let i=0;i<26;i++){
+    const ang=(Math.PI*2*i)/26+(Math.random()-.5)*.25;
+    const spd=pose==='roar'?130+Math.random()*160:65+Math.random()*150;
+    celebFx.push({
+      x,y,
+      vx:Math.cos(ang)*spd+(pose==='slide'?(celebActor?celebActor.fx*110:90):0),
+      vy:Math.sin(ang)*spd-(pose==='flip'?70:20),
+      r:3+Math.random()*4.5,
+      life:.75+Math.random()*.55,
+      maxLife:1.3,
+      color
+    });
+  }
+}
+function openCelebBar(scorerTeam){
+  celebChoice=0;
+  celebTimer=0;
+  celebFx=[];
+  celebActor=(ball.owner&&ball.owner.t===scorerTeam&&!ball.owner.gk&&!ball.owner.off)?ball.owner:
+    (players.find(p=>p.t===scorerTeam&&!p.gk&&!p.off)||players.find(p=>p.t===scorerTeam&&!p.off)||ctrl);
+  [...$('celebBar').querySelectorAll('.celebBtn')].forEach(b=>b.classList.remove('picked'));
+  $('celebBar').hidden=false;
+}
+function hideCelebBar(){
+  $('celebBar').hidden=true;
+  celebChoice=0;
+  celebActor=null;
+  celebTimer=0;
+  celebFx=[];
+}
+function triggerCelebration(num,fromNet=false){
+  const item=CELEBRATIONS[num];
+  if(!item||state!=='goal')return;
+  celebChoice=num;
+  const p=celebActor||(ball.scorer!=null?players.find(q=>q.t===ball.scorer&&!q.gk&&!q.off):null)||ctrl;
+  if(p&&!p.off){
+    if(item.pose==='slide')p.fx=p.t===0?1:-1;
+    p.say=item.say;
+    p.sayT=2.4;
+    spawnCelebFx(p.x,p.y,item.pose,item.color);
+  }
+  celebTimer=2.0;
+  msg='🎉 '+item.say;
+  timer=Math.max(timer,1.5);
+  snd('goal');
+  [...$('celebBar').querySelectorAll('.celebBtn')].forEach(b=>b.classList.toggle('picked',+b.dataset.c===num));
+  if(!fromNet&&mode==='online'&&(net.ws||p2p))rel({k:'celeb',n:num});
+}
+
 let matchStats={shots:[0,0],passes:[0,0],tackles:[0,0]};
 let botTeam0=false;
 let chatOpen=false;
@@ -1266,7 +1364,31 @@ function update(dt){
   if(guest)return guestUpdate(rawDt);
   if(state==='goal'){
     timer-=dt;
+    if(celebTimer>0||celebFx.length){
+      celebTimer=Math.max(0,celebTimer-dt);
+      const act=celebActor||ctrl;
+      const cObj=CELEBRATIONS[celebChoice];
+      if(act&&!act.off&&cObj&&celebTimer>0){
+        if(cObj.pose==='slide'){
+          act.x=clamp(act.x+act.fx*190*dt,28,W-28);
+          if(Math.random()<.65)celebFx.push({x:act.x-act.fx*14,y:act.y+10,vx:-act.fx*45+(Math.random()-.5)*40,vy:-25-Math.random()*35,r:3+Math.random()*3,life:.45,maxLife:.45,color:'#a7f3d0'});
+        }else if(cObj.pose==='fly'){
+          act.x=clamp(act.x+(act.t===0?75:-75)*dt,28,W-28);
+          act.y=clamp(act.y+Math.sin(celebTimer*11)*65*dt,28,H-28);
+        }else if(cObj.pose==='flip'){
+          act.y=clamp(act.y+Math.cos(celebTimer*10)*50*dt,28,H-28);
+        }else if(cObj.pose==='wave'){
+          act.y=clamp(act.y+Math.sin(celebTimer*9)*28*dt,28,H-28);
+        }
+      }
+      for(let i=celebFx.length-1;i>=0;i--){
+        const fx=celebFx[i];
+        fx.x+=fx.vx*dt;fx.y+=fx.vy*dt;fx.vx*=.94;fx.vy*=.94;fx.life-=dt;
+        if(fx.life<=0)celebFx.splice(i,1);
+      }
+    }
     if(timer<=0){
+      hideCelebBar();
       if(!practice&&rec.length>40){startReplay();return}
       return afterGoal();
     }
@@ -1282,12 +1404,14 @@ function update(dt){
   if(state==='ready'){timer-=dt;if(timer<=0)state='play';return}
   if(state==='card'){timer-=dt;if(timer<=0){const q=pend;pend=null;foulP=null;if(q)startSet(q.type,q.team,q.x,q.y);else state='play'}return}
   if(state==='set'){
+    if(!SET||!SET.taker||SET.taker.off){SET=null;state='play';return;}
     const q=SET.taker;SET.t+=dt;
     if(charge>=0)charge=Math.min(1,charge+dt*1.5);
     if(charge2>=0)charge2=Math.min(1,charge2+dt*1.5);
-    if(q===ctrl||q===ctrl2){const i=input(q===ctrl2?1:0);if(Math.hypot(i.x,i.y)>.25){const n=norm(i.x,i.y);q.fx=n.x;q.fy=n.y}}
+    if((q===ctrl&&!(botTeam0&&q.t===0))||q===ctrl2){const i=input(q===ctrl2?1:0);if(Math.hypot(i.x,i.y)>.25){const n=norm(i.x,i.y);q.fx=n.x;q.fy=n.y}}
     ball.x=clamp(q.x+q.fx*18,8,W-8);ball.y=clamp(q.y+q.fy*18,8,H-8);
-    if(charge<0&&charge2<0&&SET.t>(SET.team===0||twoP?10:1.3))botSet(q);
+    const botTakesSet=(botTeam0&&q.t===0)||(SET.team===1&&!twoP);
+    if(charge<0&&charge2<0&&SET.t>(botTakesSet?1.15:10))botSet(q);
     return;
   }
   if(state!=='play')return;
@@ -1422,11 +1546,13 @@ function goal(t){
   if(!practice){if(t===0&&!isVs()){addP('goals',1);addP('goals5',1);if(ball.curve||ball.swerve)addP('curve',1)}snd('goal');if(cupEt)time=0}
   if(practice){if(!t)drill.goals++}
   score[t]++;ball.scorer=t;ball.vx=ball.vy=0;
-  state='goal';timer=2.2;charge=-1;
+  state='goal';timer=2.6;charge=-1;
   msg=practice?(t?'Phản lưới!':'VÀOOO!'):t?'Máy ghi bàn!':'VÀOOO! Bạn ghi bàn!';
-  if(practice)timer=1.2;
+  if(practice)timer=1.6;
+  openCelebBar(t);
 }
 function afterGoal(){
+  hideCelebBar();
   if(time<=0&&!practice)return end();
   reset(1-ball.scorer);if(practice)state='play';else{state='ready';timer=1;snd('whistle')}
 }
@@ -1592,6 +1718,36 @@ function draw(){
   if(twoP&&ctrl2){g.beginPath();g.ellipse(ctrl2.x,ctrl2.y+8,23,11,0,0,7);g.strokeStyle='#6fd0ff';g.lineWidth=4;g.stroke()}
   const items=[...players.filter(q=>!q.off),ball].sort((a,b)=>a.y-b.y);
   for(const o of items)o===ball?drawBall():drawPlayer(o);
+  if(state==='goal'&&celebChoice&&celebActor&&!celebActor.off){
+    const cObj=CELEBRATIONS[celebChoice],prog=Math.max(0,celebTimer/2.0);
+    g.save();
+    if(cObj.pose==='roar'){
+      const rad=22+(1-prog)*95;
+      g.strokeStyle=cObj.color;g.globalAlpha=Math.max(0,prog*.85);g.lineWidth=4;
+      g.beginPath();g.arc(celebActor.x,celebActor.y,rad,0,Math.PI*2);g.stroke();
+    }else if(cObj.pose==='slide'){
+      g.strokeStyle='#dcfce7';g.globalAlpha=Math.max(0,prog*.75);g.lineWidth=3;
+      g.beginPath();g.moveTo(celebActor.x,celebActor.y+10);g.lineTo(celebActor.x-celebActor.fx*55,celebActor.y+10);g.stroke();
+    }else if(cObj.pose==='fly'){
+      g.strokeStyle='#bae6fd';g.globalAlpha=Math.max(0,prog*.75);g.lineWidth=3;
+      g.beginPath();g.moveTo(celebActor.x-22,celebActor.y-16);g.lineTo(celebActor.x+22,celebActor.y-16);g.stroke();
+    }else if(cObj.pose==='flip'){
+      g.strokeStyle='#fbcfe8';g.globalAlpha=Math.max(0,prog*.8);g.lineWidth=3;
+      g.beginPath();g.arc(celebActor.x,celebActor.y-12,26,0,Math.PI*1.65);g.stroke();
+    }else if(cObj.pose==='wave'){
+      g.strokeStyle='#ddd6fe';g.globalAlpha=Math.max(0,prog*.8);g.lineWidth=3;
+      g.beginPath();g.arc(celebActor.x,celebActor.y-24,20+Math.sin(time*14)*4,Math.PI*1.15,Math.PI*1.85);g.stroke();
+    }
+    g.restore();
+  }
+  if(celebFx.length){
+    g.save();
+    for(const fx of celebFx){
+      g.globalAlpha=clamp(fx.life/fx.maxLife,0,1);
+      circle(fx.x,fx.y,fx.r,fx.color);
+    }
+    g.restore();
+  }
   const ay=ctrl.y-66-(charge>=0?14:0);
   g.fillStyle='#ffe14d';g.beginPath();g.moveTo(ctrl.x-9,ay-10);g.lineTo(ctrl.x+9,ay-10);g.lineTo(ctrl.x,ay);g.fill();
   if(twoP&&ctrl2&&charge2>=0){g.fillStyle='#0008';g.fillRect(ctrl2.x-25,ctrl2.y-64,50,8);g.fillStyle='#6fd0ff';g.fillRect(ctrl2.x-25,ctrl2.y-64,50*charge2,8)}
@@ -1633,6 +1789,7 @@ function draw(){
       g.strokeText(h,cv.width/2,cv.height*.3+26*r);g.fillStyle='#fff';g.fillText(h,cv.width/2,cv.height*.3+26*r);
     }
   }
+  if(state!=='goal'&&!$('celebBar').hidden)hideCelebBar();
   $('possWrap').hidden=practice||state==='menu';
   const totPoss=poss[0]+poss[1],p1=totPoss>0?Math.round(poss[0]/totPoss*100):50,p2=100-p1;
   $('p1Pct').textContent=p1+'%';$('p2Pct').textContent=p2+'%';$('possFill').style.width=p1+'%';
@@ -1686,7 +1843,11 @@ addEventListener('keydown',e=>{
     if(e.code===q.through)passDown('through',1);
   }
   if(e.code==='KeyR'&&practice&&state==='play')resetDrill();
-  const num=/^(Digit|Numpad)([1-5])$/.exec(e.code);if(num)useSkill(+num[2]);
+  const num=/^(Digit|Numpad)([1-5])$/.exec(e.code);
+  if(num){
+    if(state==='goal'){triggerCelebration(+num[2]);return;}
+    useSkill(+num[2]);
+  }
   if(state==='replay'&&(e.code==='Space'||e.code==='Enter'||e.code==='Escape')){rp.skip=true;e.preventDefault();return}
   if(e.code==='KeyP'||e.code==='Escape')pause();
   if(e.code==='Enter'&&!$('overlay').hidden&&e.target===document.body){e.preventDefault();start()}
@@ -1713,6 +1874,12 @@ $('tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;note='';rend
 $('eras').onclick=e=>{if(e.target.dataset.e){era=e.target.dataset.e;renderShop()}};
 $('filters').onclick=e=>{if(e.target.dataset.f){filter=e.target.dataset.f;renderShop()}};
 $('market').onclick=shopClick;$('skills').onclick=skillClick;
+
+$('celebBar').onclick=e=>{
+  const b=e.target.closest('button[data-c]');
+  if(b)triggerCelebration(+b.dataset.c);
+};
+
 $('bar').onpointerdown=e=>{const b=e.target.closest('button');if(b){e.preventDefault();useSkill(+b.dataset.n)}};
 $('squad').onclick=e=>{
   const b=e.target.closest('button[data-up]');if(!b)return;
@@ -1868,10 +2035,44 @@ function netMsg(m){
     net.role='host';
     botTeam0=true;
     twoP=false;
+    remote=null;
+    gSnap=null;
+    gBuf=[];
+    closeP2P();
     document.body.classList.remove('two');
     document.querySelector('#hud .t1').textContent='BOT (ĐỎ)';
     document.querySelector('#hud .t2').textContent='BẠN (XANH)';
     $('ping').textContent='Bot tiếp quản đội Đỏ';
+    if(!players||!players.length){
+      makeRoster();
+      reset(1);
+    }
+    players.forEach(p=>{
+      p.vx=p.vx||0;p.vy=p.vy||0;p.lx=p.x;p.ly=p.y;
+      p.stun=0;p.lunge=0;p.cd=0;
+      if(!p.skills)p.skills=[];
+      if(!p.cds)p.cds={};
+    });
+    if(!ball||!Number.isFinite(ball.x)||!Number.isFinite(ball.y)){
+      ball={x:W/2,y:CY,vx:0,vy:0,owner:null,last:1,age:0,air:0};
+    }else if(ball.owner&&ball.owner.off){
+      ball.owner=null;ball.vx=0;ball.vy=0;
+    }
+    ctrl=players.find(p=>p.t===1&&!p.gk&&!p.off)||players.find(p=>p.t===1&&!p.off)||ctrl;
+    ctrl2=null;
+    charge=-1;charge2=-1;lock=0;receiver=null;
+    if(state==='card'||state==='goal'||state==='replay'){
+      foulP=null;pend=null;rp=null;rec=[];
+      if(SET&&SET.taker){
+        state='set';
+      }else{
+        SET=null;
+        state='play';
+      }
+    }else if(state==='set'&&(!SET||!SET.taker||SET.taker.off)){
+      SET=null;state='play';
+    }
+    $('overlay').hidden=true;
     pushChat('Hệ thống','Chủ phòng đã thoát — AI Bot tiếp quản Đội Đỏ, trận đấu tiếp tục!','');
     syncOnl();
     return;
@@ -1902,6 +2103,7 @@ const ACTS=['L','R','U','Dn','sprint','curve','shoot','ground','lob','through','
 function onRel(d){
   if(!d||typeof d!=='object')return;
   if(d.k==='chat'){pushChat(d.who||'Đối thủ',d.txt,d.cls||'');return;}
+  if(d.k==='celeb'&&Number.isInteger(d.n)){triggerCelebration(d.n,true);return;}
   if(!d||typeof d!=='object')return;
   if(d.k==='sdp'||d.k==='ice')return p2pSig(d);
   if(net.role==='host'){

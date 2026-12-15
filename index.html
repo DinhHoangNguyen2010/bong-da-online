@@ -402,7 +402,7 @@ function kickBall(p,tx,ty,power){
   snd('kick');
   const d=norm(tx-p.x,ty-p.y);
   if(practice&&p===ctrl)drill.shots++;
-  ball.owner=null;ball.last=p.t;ball.age=0;ball.tgt=null;ball.air=0;ball.curve=0;ball.curveX=0;ball.curveT=0;ball.power=false;ball.swerve=0;ball.skillShot=0;ball.spin=0;ball.lobPass=null;ball.landed=false;ball.homing=p.trait==='play'?3.8:2.4;
+  ball.owner=null;ball.last=p.t;ball.age=0;ball.tgt=null;ball.air=0;ball.curve=0;ball.curveX=0;ball.curveT=0;ball.power=false;ball.swerve=0;ball.skillShot=0;ball.spin=0;ball.lobPass=null;ball.landed=false;ball.damp=false;ball.rcv1=null;ball.homing=p.trait==='play'?3.8:2.4;
   ball.x=p.x+d.x*22;ball.y=p.y+d.y*22;
   ball.vx=d.x*power;ball.vy=d.y*power;
   p.fx=d.x;p.fy=d.y;p.cd=.35;p.hold=0;
@@ -467,9 +467,9 @@ function autoSwitch(dt){
     const best=candidates(tm)[0];
     if(best&&best!==q&&cost(q)>1.8&&cost(q)-cost(best)>.9)switchTo(best);
   };
-  if(receiver){if(lock>0&&(ball.air>0||cost(receiver)<1.8))return;receiver=null}
+  if(receiver){if(lock>0)return;receiver=null}
   if(!dHeld(0))side(ctrl,0,sinceSwitch,lock>0);
-  if(twoP&&!dHeld(1))side(ctrl2,1,sw2,false);
+  if(twoP&&!dHeld(1))side(ctrl2,1,sw2,!!(ball.rcv1&&ball.rcv1===ctrl2&&ball.age<3.5&&!ball.owner));
 }
 
 // quãng đường bóng lăn: v*(1-e^(-0.8t))/0.8
@@ -502,7 +502,7 @@ function distribute(p){
   }else return;
   p.cd=.8;
 }
-function pick(m){ball.tx=m.x;ball.ty=m.y;if(m.t===0){switchTo(m);receiver=m;lock=1.6}else if(twoP&&m.t===1)switchTo(m)}
+function pick(m){ball.tx=m.x;ball.ty=m.y;if(m.t===0){switchTo(m);receiver=m;lock=1.6}else if(twoP&&m.t===1){switchTo(m);ball.rcv1=m}}
 
 function curveShot(p,power,maxBend,fumble,isSkill=false){
   const gx=goalX(p.t),keeper=keeperOf(1-p.t)||{y:CY},side=keeper.y>CY?-1:1;
@@ -744,7 +744,7 @@ function userPass(type,side=0,ch=0.35){
   x=clamp(x,30,W-30);y=clamp(y,30,H-30);
   const d=Math.max(20,Math.hypot(x-p.x,y-p.y)-22);
   if(air)lob(p,{x,y},t);else kickBall(p,x,y,launch(d,t));
-  pick(best);ball.tx=x;ball.ty=y;
+  pick(best);ball.tx=x;ball.ty=y;if(p.t===0)lock=Math.max(lock,t+1.5);
   if(type==='tlob'){ball.tgt={x,y};ball.lobPass=best;lock=Math.max(lock,2.2)}
   else if(type!=='lob')ball.tgt=type==='through'?{x,y}:best;
   if(thr)best.boostT=1.3;
@@ -792,8 +792,10 @@ function humanMove(p,side,dt){
     const mult=ball.lobPass===p?1.22:1.12;
     return goTo(p,near?ball.x:ball.tx,near?ball.y:ball.ty,sp*mult,dt);
   }
-  if(side===1&&!has&&!ball.owner&&ball.last===1&&ball.age<2&&ball.tx!=null&&dist(p,{x:ball.tx,y:ball.ty})<250&&!dHeld(1))
-    return goTo(p,ball.tx,ball.ty,sp*1.05,dt);
+  if(side===1&&!has&&!ball.owner&&ball.rcv1===p&&ball.age<3.5&&ball.tx!=null&&!dHeld(1)){
+    const near=dist(p,ball)<110&&ball.air<=0;
+    return goTo(p,near?ball.x:ball.tx,near?ball.y:ball.ty,sp*(ball.lobPass===p?1.22:1.12),dt);
+  }
   if(!has&&ball.owner!==p&&dHeld(side)&&!practice&&state==='play')return autoDefend(p,sp,dt);
   move(p,i.x,i.y,sp,dt);
 }
@@ -1072,6 +1074,9 @@ function update(dt){
         ball.vx=Math.cos(na)*sp;ball.vy=Math.sin(na)*sp;
       }
     }
+    // chọc khe tới điểm trống: tới nơi thì bóng chậm hẳn lại thay vì lăn vọt qua
+    if(ball.tgt&&ball.tgt.t===undefined&&!ball.damp&&ball.air<=0){const dx=ball.tgt.x-ball.x,dy=ball.tgt.y-ball.y;if(Math.hypot(dx,dy)<34||dx*ball.vx+dy*ball.vy<0)ball.damp=true}
+    if(ball.damp){const f2=Math.exp(-3.4*dt);ball.vx*=f2;ball.vy*=f2}
     ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
     const f=Math.exp(-.8*dt);ball.vx*=f;ball.vy*=f;
     const mouth=Math.abs(ball.y-CY)<GH;
@@ -1628,6 +1633,10 @@ function guestUpdate(dt){
     if(Math.hypot(B[0]-A[0],B[1]-A[1])>320){p.x=B[0];p.y=B[1];return}
     p.x=A[0]+(B[0]-A[0])*S.t;p.y=A[1]+(B[1]-A[1])*S.t;
   });
+  if(S){ // chủ sở hữu và độ cao bóng theo đúng mốc thời gian đang vẽ, tránh bóng dính chân hoặc bay lệch nhịp
+    const C=S.t<.5?S.a.b:S.b.b,A=S.a.b,B=S.b.b;
+    ball.owner=C[10]>=0?players[C[10]]:null;ball.air=A[4]+(B[4]-A[4])*S.t;ball.airMax=C[5];ball.power=!!C[6];ball.curveT=C[7];ball.swerve=C[8];ball.spin=C[9];ball.vx=C[2];ball.vy=C[3];
+  }
   if(ball.nx!==undefined){
     if(ball.owner){ball.x=ball.owner.x+ball.owner.fx*18;ball.y=ball.owner.y+ball.owner.fy*18}
     else if(S){const A=S.a.b,B=S.b.b;if(Math.hypot(B[0]-A[0],B[1]-A[1])>350){ball.x=B[0];ball.y=B[1]}else{ball.x=A[0]+(B[0]-A[0])*S.t;ball.y=A[1]+(B[1]-A[1])*S.t}}

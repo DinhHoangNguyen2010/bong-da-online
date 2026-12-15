@@ -1462,7 +1462,7 @@ $('bThru').onpointerup=$('bThru').onpointercancel=()=>passUp('through',0);
 // ================= ONLINE =================
 const net={ws:null,role:null,code:'',stat:''};
 function unfocus(){const a=document.activeElement;if(a&&a!==document.body)a.blur()}
-let idle0=9,idle1=9,guest=false,remote=null,snapT=0,gSnap=null,gHeld={},gLast={stick:'',curve:false},snapN=0;
+let idle0=9,idle1=9,guest=false,remote=null,snapT=0,gSnap=null,gHeld={},gLast={stick:'',curve:false},snapN=0,gLastSnapN=-1;
 const defSrv=()=>{try{const v=localStorage.getItem('bd7srv');if(v)return v}catch(e){}return /^https?:/.test(location.protocol)?(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws':'wss://ten-app.onrender.com/ws'};
 function oStat(t){net.stat=t;$('oStat').textContent=t}
 function syncOnl(){
@@ -1612,7 +1612,7 @@ function sendInit(){
 function sendSnap(){
   if(++snapN%60===0)sendInit();
   const o=ball.owner?players.indexOf(ball.owner):-1;
-  rel({k:'st',T:Math.round(performance.now()),s:state,tm:rd(time),sc:[score[0],score[1]],pn:score.pen||null,po:[rd(poss[0]),rd(poss[1])],cd:cards,ms:msg,
+  rel({k:'st',n:snapN,T:Math.round(performance.now()),s:state,tm:rd(time),sc:[score[0],score[1]],pn:score.pen||null,po:[rd(poss[0]),rd(poss[1])],cd:cards,ms:msg,
     set:SET?[SET.type,SET.team]:null,fp:foulP&&state==='card'?{x:rd(foulP.x),y:rd(foulP.y),card:foulP.card}:null,
     sk:ctrl2?[ctrl2.skills,[1,2,3,4,5].map(n=>rd(ctrl2.cds[n]||0))]:null,
     ch:[rd(charge),rd(charge2)],c:[players.indexOf(ctrl),players.indexOf(ctrl2)],
@@ -1622,14 +1622,17 @@ function sendSnap(){
 // ---- guest: nhận / vẽ ----
 function gInit(d){
   if(players.length===d.pl.length&&players.every((p,k)=>p.name===d.pl[k][2]&&p.t===d.pl[k][0]&&p.i===d.pl[k][1]&&p.nx!==undefined))return;
-  gBuf=[];gOff=null;
+  gBuf=[];gOff=null;gLastSnapN=-1;
   const old=players;
   players=d.pl.map((e,k)=>{const o=old[k];return {t:e[0],i:e[1],name:e[2],r:e[3],gk:!!e[4],trait:e[5]||undefined,skills:[],cds:{},x:o?o.x:W/2,y:o?o.y:CY,nx:o?o.x:W/2,ny:o?o.y:CY,fx:e[0]?-1:1,fy:0,lunge:0,stun:0,cd:0,hold:0,boostT:0}});
   if(!ball||!ball.x)ball={x:W/2,y:CY,vx:0,vy:0,air:0,airMax:0};
   ctrl=players.find(p=>p.t===1&&!p.gk)||players[0];ctrl2=null;
 }
 function gApply(d){
-  if(!players.length||d.p.length!==players.length)return;
+  if(!players.length||!Array.isArray(d.p)||d.p.length!==players.length)return;
+  // Kênh snapshot P2P chạy unordered để giảm độ trễ: bỏ gói cũ đến muộn,
+  // nếu không bộ đệm nội suy sẽ đảo thứ tự thời gian và làm khách bị giật/loạn cầu thủ.
+  if(Number.isInteger(d.n)){if(d.n<=gLastSnapN)return;gLastSnapN=d.n;}
   if(d.s==='over'||d.s==='menu')return;
   gSnap=d;gArr=performance.now();gBuf.push(d);if(gBuf.length>30)gBuf.shift();{const o=performance.now()-d.T;if(gOff===null||o<gOff)gOff=o;else gOff+=(o-gOff)*.02;gJit+=(Math.abs(o-gOff)-gJit)*.05}
   state=d.s;time=d.tm;score=[d.sc[0],d.sc[1]];score.pen=d.pn;poss=d.po;cards=d.cd;msg=d.ms;

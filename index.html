@@ -1349,7 +1349,7 @@ let rawDt=.016,gFps=60;
 function loop(now){
   const raw=(now-last)/1000||0,dt=Math.min(.033,raw);last=now;rawDt=Math.min(.1,Math.max(.001,raw));if(raw>0)gFps+=(1/raw-gFps)*.05;
   update(dt);
-  if(net.role==='host'&&mode==='online'&&remote){snapT+=dt;if(snapT>=.03){snapT=0;sendSnap()}}
+  if(net.role==='host'&&mode==='online'&&remote){snapT+=dt;if(snapT>=(p2p?.017:.03)){snapT=0;sendSnap()}}
   draw();requestAnimationFrame(loop);
 }
 
@@ -1472,7 +1472,51 @@ function syncOnl(){
   if(state!=='paused'){$('levels').hidden=mode!=='play';$('drill').hidden=mode==='online'}
 }
 function netSend(o){if(net.ws&&net.ws.readyState===1)net.ws.send(JSON.stringify(o))}
-const rel=d=>netSend({t:'r',d});
+const relWS=d=>netSend({t:'r',d});
+// ---- kết nối trực tiếp giữa hai máy (WebRTC), tự rơi về máy chủ nếu không nối được ----
+const ICE=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}];
+let pc=null,dcFast=null,dcRel=null,p2p=false,iceQ=[];
+const FAST=new Set(['st','pg','pn']);
+function rel(d){
+  if(p2p){const ch=FAST.has(d.k)?dcFast:dcRel;if(ch&&ch.readyState==='open'){try{ch.send(JSON.stringify(d));return}catch(e){}}}
+  relWS(d);
+}
+function closeP2P(){p2p=false;iceQ=[];try{if(pc)pc.close()}catch(e){}pc=null;dcFast=dcRel=null}
+function wireDC(){
+  for(const dc of[dcFast,dcRel]){
+    if(!dc||dc._w)continue;dc._w=1;
+    dc.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}onRel(m)};
+    dc.onopen=()=>{if(dcFast&&dcFast.readyState==='open'&&dcRel&&dcRel.readyState==='open')p2p=true};
+    dc.onclose=()=>{p2p=false};
+  }
+}
+function p2pStart(isHost){
+  closeP2P();
+  if(typeof RTCPeerConnection==='undefined')return;
+  try{pc=new RTCPeerConnection({iceServers:ICE})}catch(e){pc=null;return}
+  const me=pc;
+  pc.onicecandidate=e=>{if(e.candidate)relWS({k:'ice',c:e.candidate})};
+  pc.onconnectionstatechange=()=>{if(pc===me&&(me.connectionState==='failed'||me.connectionState==='disconnected'||me.connectionState==='closed'))p2p=false};
+  if(isHost){
+    dcFast=pc.createDataChannel('f',{ordered:false,maxRetransmits:0});dcRel=pc.createDataChannel('r',{ordered:true});wireDC();
+    pc.createOffer().then(o=>pc.setLocalDescription(o)).then(()=>relWS({k:'sdp',d:pc.localDescription})).catch(()=>{});
+  }else{
+    pc.ondatachannel=e=>{if(e.channel.label==='f')dcFast=e.channel;else dcRel=e.channel;wireDC()};
+  }
+}
+async function p2pSig(d){
+  try{
+    if(d.k==='sdp'){
+      if(!pc){if(net.role!=='guest')return;p2pStart(false)}
+      if(!pc)return;
+      await pc.setRemoteDescription(d.d);
+      for(const c of iceQ)await pc.addIceCandidate(c).catch(()=>{});iceQ=[];
+      if(d.d.type==='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);relWS({k:'sdp',d:pc.localDescription})}
+    }else if(d.k==='ice'){
+      if(pc&&pc.remoteDescription)await pc.addIceCandidate(d.c).catch(()=>{});else iceQ.push(d.c);
+    }
+  }catch(e){}
+}
 function netOpen(then){
   let u=$('srv').value.trim();if(!u){oStat('Nhập địa chỉ máy chủ.');return}
   u=u.replace(/^http/,'ws');if(!/^wss?:\/\//.test(u))u='wss://'+u;
@@ -1487,12 +1531,14 @@ function netOpen(then){
   ws.onerror=()=>{if(net.ws===ws)oStat('Không kết nối được máy chủ. Kiểm tra địa chỉ.')};
 }
 function netClose(){
+  closeP2P();
   if(net.ws){const w=net.ws;net.ws=null;try{w.close()}catch(e){}}
   net.role=null;guest=false;remote=null;gSnap=null;
   for(const k in rkeys)delete rkeys[k];rstick.x=rstick.y=0;
   syncOnl();
 }
 function netLeft(msg){
+  closeP2P();
   const was=state!=='menu';
   if(net.ws){const w=net.ws;net.ws=null;try{w.close()}catch(e){}}
   net.role=null;guest=false;remote=null;gSnap=null;twoP=false;document.body.classList.remove('two');
@@ -1507,6 +1553,7 @@ function netMsg(m){
   else if(m.t==='err')oStat(m.m||'Lỗi.');
   else if(m.t==='start'){
     net.role=m.role;unfocus();
+    if(m.role==='host')p2pStart(true);
     if(m.role==='guest'){
       guest=true;oStat('Đã vào phòng, chờ chủ phòng bắt đầu…');
       document.querySelector('#hud .t1').textContent='ĐỎ';document.querySelector('#hud .t2').textContent='BẠN (XANH)';
@@ -1526,6 +1573,7 @@ function mkRemote(h){
 const ACTS=['L','R','U','Dn','sprint','curve','shoot','ground','lob','through','tackle','tlob'];
 function onRel(d){
   if(!d||typeof d!=='object')return;
+  if(d.k==='sdp'||d.k==='ice')return p2pSig(d);
   if(net.role==='host'){
     if(d.k==='hello'){
       const rr=mkRemote(d);if(!rr)return;remote=rr;mode='online';
@@ -1548,7 +1596,7 @@ function onRel(d){
     if(d.k==='init')gInit(d);
     else if(d.k==='st')gApply(d);
     else if(d.k==='ev')snd(d.e);
-    else if(d.k==='pn'){gPing=Math.round(performance.now()-d.t);$('ping').textContent=gPing+' ms · rung '+Math.round(gJit)+' · '+Math.round(gFps)+' fps'}
+    else if(d.k==='pn'){gPing=Math.round(performance.now()-d.t);$('ping').textContent=gPing+' ms · rung '+Math.round(gJit)+' · '+Math.round(gFps)+' fps · '+(p2p?'P2P':'qua máy chủ')}
     else if(d.k==='end'){
       state='over';score=[d.sc[0],d.sc[1]];tab='match';
       const r=d.sc[1]>d.sc[0]?'🏆 Bạn thắng!':d.sc[1]<d.sc[0]?'Đối thủ thắng':'Hòa!';
@@ -1603,7 +1651,7 @@ function gInput(){
 let gPing=0,gBuf=[],gOff=null,gJit=0,gArr=0;
 function gSample(){
   const n=gBuf.length;if(!n)return null;
-  const rt=performance.now()-(gOff||0)-clamp(75+gJit*2.5,90,300);
+  const rt=performance.now()-(gOff||0)-clamp((p2p?45:75)+gJit*2.5,p2p?60:90,300);
   if(rt<=gBuf[0].T)return{a:gBuf[0],b:gBuf[0],t:0};
   for(let i=n-1;i>0;i--){if(gBuf[i-1].T<=rt){const A=gBuf[i-1],B=gBuf[i];if(rt>=B.T)return{a:B,b:B,t:0};return{a:A,b:B,t:(rt-A.T)/Math.max(1,B.T-A.T)}}}
   return{a:gBuf[n-1],b:gBuf[n-1],t:0};

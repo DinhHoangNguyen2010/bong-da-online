@@ -18,6 +18,8 @@ Gói Free của Render sẽ ngủ sau một thời gian không ai truy cập, l�
 - Hết trận, chủ phòng bấm **Đá lại** để đá tiếp. Trận online không có token.
 
 ## Cách hoạt động
+Hai máy tự thử nối trực tiếp với nhau (WebRTC) để giảm trễ, máy chủ Render chỉ dùng để ghép phòng. Nếu không nối trực tiếp được (mạng công ty, NAT chặt) thì game tự chuyển sang đi qua máy chủ. Thanh trên cùng của khách hiện P2P hoặc qua máy chủ.
+
 Chủ phòng chạy toàn bộ trận đấu, khách gửi phím bấm lên và nhận lại vị trí khoảng 25 lần mỗi giây. Máy chủ chỉ ghép phòng và chuyển tin. Vì vậy chủ phòng không có độ trễ, khách có độ trễ bằng ping tới máy chủ.
 Đội hình khách do chính máy khách gửi lên, nên chưa chống gian lận.
 

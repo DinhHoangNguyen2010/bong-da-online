@@ -4,71 +4,245 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Bóng Đá Sân 7</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#0d1b14;color:#f2f7f3;font-family:system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
-button{font:inherit;cursor:pointer;border:0;border-radius:10px;color:inherit;background:#274534}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
 </head>
 <body>
 <style>
-#cards{font-size:12px;font-weight:600}
-#hud{flex-wrap:wrap;display:flex;justify-content:center;align-items:center;gap:14px;padding:6px 8px 3px;font-weight:700;font-variant-numeric:tabular-nums}
-#possWrap{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px 5px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+:root{
+  --bg-deep:#07120d;
+  --bg-panel:rgba(13,29,21,0.92);
+  --bg-card:rgba(20,42,31,0.88);
+  --bg-elev:rgba(31,61,46,0.92);
+  --border:rgba(255,255,255,0.11);
+  --border-gold:rgba(245,197,66,0.45);
+  --gold:#f5c542;
+  --gold-bright:#ffe27a;
+  --green:#24b463;
+  --green-hover:#2ecb72;
+  --red:#ef473a;
+  --blue:#3b82f6;
+  --text:#f3f8f5;
+  --text-muted:#9eb8a8;
+  --shadow:0 18px 45px rgba(0,0,0,0.55);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:radial-gradient(circle at 50% 0%,#133122 0%,var(--bg-deep) 70%);
+  color:var(--text);
+  font-family:'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  height:100vh;height:100dvh;
+  display:flex;flex-direction:column;overflow:hidden;
+  user-select:none;-webkit-user-select:none;touch-action:none;
+}
+button{
+  font:inherit;cursor:pointer;border:1px solid var(--border);
+  border-radius:10px;color:var(--text);
+  background:linear-gradient(180deg,rgba(45,82,63,0.95),rgba(31,60,45,0.95));
+  transition:transform .12s ease,background .15s ease,border-color .15s ease,box-shadow .15s ease;
+}
+button:hover:not(:disabled){border-color:rgba(255,255,255,0.28);transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Top Broadcast Scoreboard HUD */
+#hud{
+  flex-wrap:wrap;display:flex;justify-content:center;align-items:center;gap:12px;
+  padding:8px 14px 5px;font-weight:700;font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,rgba(4,10,7,0.88),rgba(8,20,14,0.45));
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(8px);
+}
+#score{
+  font-size:24px;letter-spacing:1px;font-weight:800;
+  background:linear-gradient(180deg,#1a2620,#0a110e);
+  border:1px solid var(--border-gold);
+  box-shadow:0 2px 12px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.12);
+  padding:3px 18px;border-radius:10px;color:#fff;
+}
+.t1,.t2{
+  font-size:13px;letter-spacing:.6px;text-transform:uppercase;
+  padding:4px 10px;border-radius:7px;font-weight:800;
+}
+.t1{color:#ff897e;background:rgba(239,71,58,0.15);border:1px solid rgba(239,71,58,0.32)}
+.t2{color:#7cc0ff;background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.32)}
+#time{
+  background:rgba(255,255,255,0.08);border:1px solid var(--border);
+  padding:4px 10px;border-radius:7px;font-size:14px;color:var(--gold-bright);
+}
+#cards{font-size:12px;font-weight:700;background:rgba(0,0,0,0.35);padding:4px 8px;border-radius:7px}
+#ping{font-size:11px;color:var(--text-muted);background:rgba(0,0,0,0.3);padding:3px 8px;border-radius:6px}
+#pauseBtn,#snd{padding:6px 12px;font-size:13px;font-weight:600}
+#snd{margin-left:2px}
+
+/* Possession Bar */
+#possWrap{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:4px 12px 6px;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;
+  background:rgba(5,12,9,0.55);border-bottom:1px solid rgba(255,255,255,0.05);
+}
 #possWrap[hidden]{display:none}
-#possBar{width:170px;height:6px;background:#2f7fe0;border-radius:99px;overflow:hidden;display:flex}
-#possFill{height:100%;width:50%;background:#e04438;transition:width .2s}
-#score{font-size:26px;background:#000a;padding:2px 16px;border-radius:8px}
-.t1{color:#ff7a6e}.t2{color:#6fb4ff}
-#pauseBtn{padding:6px 12px}
+#possWrap .t1,#possWrap .t2{background:none;border:none;padding:0;font-size:11px}
+#possBar{
+  width:190px;height:7px;background:linear-gradient(90deg,#2563eb,#60a5fa);
+  border-radius:99px;overflow:hidden;display:flex;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.12);
+}
+#possFill{height:100%;width:50%;background:linear-gradient(90deg,#dc2626,#f87171);transition:width .25s ease}
+
+/* Pitch Canvas & Overlay */
 #wrap{flex:1;min-height:0;position:relative}
 canvas{position:absolute;inset:0;width:100%;height:100%}
-#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0009;padding:8px}
+#overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at center,rgba(7,18,13,0.72),rgba(3,9,6,0.88));
+  backdrop-filter:blur(6px);padding:12px;z-index:2;
+}
 #overlay[hidden]{display:none}
-#card{background:#163022;border-radius:16px;padding:18px;text-align:center;max-width:440px;width:100%;max-height:100%;overflow:auto;touch-action:pan-y}
-#card h1{font-size:24px;margin-bottom:8px}
-#card p{font-size:14px;line-height:1.5;color:#c5d8cb;margin-bottom:10px}
-.row{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
-.row button{padding:8px 14px}
-.row button.on{background:#e8c547;color:#1b1b1b;font-weight:700}
-#card{max-width:540px}
-#wallet{font-weight:700;color:#e8c547;margin-bottom:10px;font-size:14px}
-#tabs button.on,#filters button.on,#eras button.on{background:#e8c547;color:#1b1b1b;font-weight:700}
+#card{
+  background:var(--bg-panel);
+  border:1px solid rgba(255,255,255,0.14);
+  box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,0.1);
+  border-radius:20px;padding:22px 24px;text-align:center;
+  max-width:580px;width:100%;max-height:100%;overflow:auto;touch-action:pan-y;
+}
+#card::-webkit-scrollbar{width:6px}
+#card::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.18);border-radius:99px}
+#card h1{
+  font-size:26px;font-weight:800;letter-spacing:-.3px;margin-bottom:8px;
+  background:linear-gradient(180deg,#fff,#cde3d5);-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+#card h3{font-size:16px;color:var(--gold-bright);margin:10px 0 8px}
+#card p{font-size:13.5px;line-height:1.58;color:#cce0d3;margin-bottom:12px}
+#wallet{
+  display:inline-block;font-weight:700;color:var(--gold-bright);
+  background:rgba(245,197,66,0.12);border:1px solid var(--border-gold);
+  padding:5px 14px;border-radius:99px;margin-bottom:14px;font-size:13.5px;
+}
+
+/* Navigation Tabs & Filters */
+.row{display:flex;gap:8px;justify-content:center;margin-bottom:11px;flex-wrap:wrap}
+.row button{padding:8px 13px;font-size:13px;font-weight:600}
+.row button.on,#tabs button.on,#filters button.on,#eras button.on{
+  background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+  color:#161616;font-weight:800;border-color:#fff6;
+  box-shadow:0 3px 12px rgba(245,197,66,0.32);
+}
+#tabs{
+  background:rgba(0,0,0,0.32);padding:5px;border-radius:13px;border:1px solid var(--border);gap:5px;
+}
+#tabs button{border:none;background:transparent;padding:7px 11px;font-size:12.5px;border-radius:9px}
+#tabs button:hover:not(.on){background:rgba(255,255,255,0.07)}
 #tabs[hidden],#levels[hidden]{display:none}
-#eras{flex-wrap:wrap}#eras button{padding:5px 9px;font-size:12px}#filters button{padding:5px 10px;font-size:13px}
-.item{display:flex;align-items:center;gap:8px;background:#0004;border-radius:8px;padding:7px 9px;margin-bottom:5px;text-align:left;font-size:14px}
-.item>b{color:#e8c547;width:24px}.item span{flex:1;min-width:0}.item small{display:block;color:#9db7a6}
-.item button{padding:6px 9px;font-size:12px}.item button[data-a=buy]{background:#2fae62}.item button:disabled{background:#3a4a40;color:#8a9a90;cursor:default}
-.item em{font-size:12px;color:#7fe0a3}
-.item select{font:inherit;font-size:13px;max-width:62%;padding:5px;border-radius:6px;background:#274534;color:#fff;border:0}
-#note{margin:8px 0 0;color:#7fe0a3!important}.fine{font-size:11px!important;margin:6px 0 0}
-#quit{padding:11px 18px}
-#drill{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #fff2}
-#drill[hidden]{display:none}#drill small{width:100%;font-size:12px;color:#9db7a6}
-#train{padding:9px 18px;background:#3475c4;font-weight:700}#who{font:inherit;font-size:14px;padding:8px;border-radius:8px;background:#274534;color:#fff;border:0}
-#bar{display:flex;gap:6px;padding:6px 8px;justify-content:center}
-#bar button{flex:1;max-width:130px;padding:8px 2px;font-size:11px;line-height:1.25;min-width:0;opacity:.5;touch-action:none}
-#bar button.ready{opacity:1;background:#e8c547;color:#1b1b1b;font-weight:700}
-@media (pointer:coarse) and (orientation:landscape){#bar{position:fixed;top:48px;right:4px;flex-direction:column;z-index:1;padding:0}#bar button{width:96px}}
-#overlay{z-index:2}
-.item i{color:#e8c547;font-style:normal}
-.skill{margin-bottom:8px}.skill .item>b{width:16px}
-.who{font-size:12px;color:#9db7a6;text-align:left;padding:0 4px}.who button{padding:6px 8px;font-size:12px}.who button.on{background:#2fae62;font-weight:700}.who button:disabled{opacity:.4;cursor:default}
-#tabs{flex-wrap:wrap}
-#modes button.on{outline:2px solid #ffe14d}.bk{display:flex;gap:6px;margin:6px 0}.bk div{flex:1;padding:8px 4px;border-radius:8px;background:#274534;font-size:12px;text-align:center}.bk .ok{background:#2e7d4a}.bk .now{outline:2px solid #ffe14d}.ms{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}.ms span{flex:1}.ms i{display:block;height:5px;background:#0006;border-radius:3px;margin-top:3px}.ms i b{display:block;height:100%;background:#ffe14d;border-radius:3px}body.two #touch{display:none!important}#snd{margin-left:6px}
-#srv{font:inherit;font-size:13px;padding:8px;border-radius:8px;background:#274534;color:#fff;border:0;width:100%}#oCode{font:inherit;font-size:14px;padding:8px;border-radius:8px;background:#274534;color:#fff;border:0;width:90px;text-transform:uppercase;text-align:center}#oStat{color:#7fe0a3!important;min-height:16px}#oLeave{padding:8px 16px;margin-bottom:8px}
-#formSel,#tacSel{font:inherit;font-size:13px;padding:6px;border-radius:8px;background:#274534;color:#fff;border:0;max-width:48%}
-#coach,#codeIn{font:inherit;font-size:14px;padding:8px;border-radius:8px;background:#274534;color:#fff;border:0;min-width:0;width:170px}
-#start{background:#2fae62;padding:11px 34px;font-weight:700;font-size:17px}
+#eras button{padding:5px 9px;font-size:12px}
+#filters button{padding:5px 11px;font-size:12.5px}
+#modes button.on{outline:2px solid var(--gold-bright)}
+
+/* Transfer Market, Squad & Skills Cards */
+.item{
+  display:flex;align-items:center;gap:10px;
+  background:var(--bg-card);border:1px solid var(--border);
+  border-radius:12px;padding:9px 12px;margin-bottom:7px;text-align:left;font-size:14px;
+  transition:border-color .15s,background .15s;
+}
+.item:hover{border-color:rgba(255,255,255,0.22);background:rgba(26,53,39,0.95)}
+.item>b{
+  color:#141414;background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+  border-radius:8px;min-width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.3);
+}
+.item span{flex:1;min-width:0;font-weight:600}
+.item small{display:block;color:var(--text-muted);font-weight:400;font-size:12px;margin-top:2px}
+.item button{padding:6px 11px;font-size:12px;font-weight:700}
+.item button[data-a=buy]{background:linear-gradient(180deg,var(--green-hover),var(--green));border-color:#7ef5b055;color:#fff}
+.item button:disabled{background:rgba(58,74,64,0.6);color:#8a9a90;border-color:transparent;cursor:default;transform:none}
+.item em{font-size:12px;font-style:normal;font-weight:700;color:#7fe0a3;background:rgba(46,203,114,0.14);padding:4px 9px;border-radius:7px}
+.item select,#formSel,#tacSel,#who{
+  font:inherit;font-size:13px;padding:6px 9px;border-radius:8px;
+  background:var(--bg-elev);color:#fff;border:1px solid var(--border);
+}
+.item select{max-width:58%}
+#formSel,#tacSel{max-width:48%}
+.item i{color:var(--gold);font-style:normal}
+.skill{margin-bottom:9px}
+.who{font-size:12px;color:var(--text-muted);text-align:left;padding:2px 8px}
+
+/* Cup Bracket & Missions */
+.bk{display:flex;gap:8px;margin:8px 0}
+.bk div{flex:1;padding:10px 6px;border-radius:11px;background:var(--bg-card);border:1px solid var(--border);font-size:12.5px;text-align:center}
+.bk .ok{background:rgba(46,125,74,0.45);border-color:#4ade8066}
+.bk .now{outline:2px solid var(--gold-bright);background:rgba(245,197,66,0.12)}
+.ms{
+  display:flex;align-items:center;gap:10px;margin:7px 0;font-size:13px;
+  background:var(--bg-card);border:1px solid var(--border);padding:9px 12px;border-radius:11px;text-align:left;
+}
+.ms span{flex:1}
+.ms i{display:block;height:6px;background:rgba(0,0,0,0.45);border-radius:99px;margin-top:5px;overflow:hidden}
+.ms i b{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-bright));border-radius:99px}
+
+/* Inputs & Primary Buttons */
+#srv,#oCode,#coach,#codeIn{
+  font:inherit;font-size:13.5px;padding:9px 12px;border-radius:10px;
+  background:rgba(10,23,17,0.9);color:#fff;border:1px solid var(--border);
+  outline:none;transition:border-color .15s;
+}
+#srv:focus,#oCode:focus,#coach:focus,#codeIn:focus{border-color:var(--gold)}
+#srv{width:100%}
+#oCode{width:105px;text-transform:uppercase;text-align:center;font-weight:800;letter-spacing:1.5px}
+#coach,#codeIn{min-width:0;width:185px}
+#oStat{color:#7fe0a3!important;min-height:18px;font-weight:600}
+#oLeave{padding:8px 16px;margin-bottom:8px}
+#start{
+  background:linear-gradient(180deg,var(--green-hover),var(--green));
+  border:1px solid rgba(255,255,255,0.25);
+  box-shadow:0 6px 20px rgba(36,180,99,0.38);
+  padding:12px 38px;font-weight:800;font-size:17px;letter-spacing:.3px;color:#fff;
+}
+#start:hover{box-shadow:0 8px 25px rgba(46,203,114,0.5)}
+#quit{padding:11px 20px;background:rgba(220,38,38,0.28);border-color:rgba(248,113,113,0.4)}
+#note{margin:10px 0 0;color:#7fe0a3!important;font-weight:600}
+.fine{font-size:11.5px!important;margin:8px 0 0;color:var(--text-muted)!important}
+#drill{
+  display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;
+  margin-top:14px;padding-top:14px;border-top:1px solid var(--border);
+}
+#drill[hidden]{display:none}
+#drill small{width:100%;font-size:12px;color:var(--text-muted)}
+#train{padding:9px 18px;background:linear-gradient(180deg,#3b82f6,#2563eb);font-weight:700}
+
+/* Skill Bar & Mobile Touch Controls */
+#bar{
+  display:flex;gap:7px;padding:7px 10px;justify-content:center;
+  background:rgba(5,12,9,0.75);border-top:1px solid var(--border);
+}
+#bar button{
+  flex:1;max-width:138px;padding:8px 4px;font-size:11.5px;line-height:1.25;
+  min-width:0;opacity:.48;touch-action:none;font-weight:600;
+}
+#bar button.ready{
+  opacity:1;background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+  color:#161616;font-weight:800;border-color:#fff8;
+  box-shadow:0 2px 10px rgba(245,197,66,0.35);
+}
+@media (pointer:coarse) and (orientation:landscape){
+  #bar{position:fixed;top:52px;right:6px;flex-direction:column;z-index:1;padding:0;background:none;border:none}
+  #bar button{width:96px}
+}
+body.two #touch{display:none!important}
 #touch{display:none;justify-content:space-between;align-items:center;padding:8px 16px 14px}
 @media (pointer:coarse){#touch{display:flex}}
-@media (pointer:coarse) and (orientation:landscape){#touch{position:fixed;left:0;right:0;bottom:0;pointer-events:none;opacity:.7}#stick,#btns button{pointer-events:auto}}
-#stick{flex:none;width:124px;height:124px;border-radius:50%;background:#ffffff18;position:relative;touch-action:none}
-#knob{width:52px;height:52px;border-radius:50%;background:#fff9;position:absolute;left:36px;top:36px}
+@media (pointer:coarse) and (orientation:landscape){
+  #touch{position:fixed;left:0;right:0;bottom:0;pointer-events:none;opacity:.78}
+  #stick,#btns button{pointer-events:auto}
+}
+#stick{flex:none;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);position:relative;touch-action:none}
+#knob{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,0.75);box-shadow:0 4px 12px rgba(0,0,0,0.4);position:absolute;left:36px;top:36px}
 #btns{display:grid;grid-template-columns:repeat(3,58px);gap:7px}
-#btns button{width:58px;height:58px;border-radius:50%;font-size:13px;font-weight:700;touch-action:none}
-#bTackle{background:#d98a1f}#bShoot{background:#c8483c}#bPass{background:#3475c4}#bLob{background:#7b5cd6}#bThru{background:#2f9a8a}#bCurve{background:#a0479b}
+#btns button{width:58px;height:58px;border-radius:50%;font-size:12.5px;font-weight:800;touch-action:none;box-shadow:0 4px 12px rgba(0,0,0,0.4)}
+#bTackle{background:linear-gradient(180deg,#f59e0b,#d97706)}
+#bShoot{background:linear-gradient(180deg,#ef4444,#dc2626)}
+#bPass{background:linear-gradient(180deg,#3b82f6,#2563eb)}
+#bLob{background:linear-gradient(180deg,#8b5cf6,#7c3aed)}
+#bThru{background:linear-gradient(180deg,#14b8a6,#0d9488)}
+#bCurve{background:linear-gradient(180deg,#c026d3,#9333ea)}
 </style>
 <div id="hud"><span class="t1">BẠN</span><span id="score">0 - 0</span><span class="t2">MÁY</span><span id="time">2:00</span><span id="cards"></span><span id="ping" class="fine" style="font-size:11px;opacity:.8"></span><button id="snd" aria-label="Âm thanh">🔊</button><button id="pauseBtn">Dừng</button></div>
 <div id="possWrap"><span class="t1" id="p1Pct">50%</span><div id="possBar"><div id="possFill"></div></div><span class="t2" id="p2Pct">50%</span></div>
@@ -79,15 +253,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
     <div id="wallet"></div>
     <div class="row" id="tabs"><button data-t="match">Trận đấu</button><button data-t="market">Chuyển nhượng</button><button data-t="squad">Đội hình</button><button data-t="skill">Kỹ năng</button><button data-t="cup">Giải &amp; Nhiệm vụ</button><button data-t="code">Nhập code</button><button data-t="account">Tài khoản</button></div>
     <div id="pMatch">
-    <p id="info">Bạn là đội đỏ, tấn công sang phải. Cầu thủ có vòng và mũi tên vàng là người bạn điều khiển.<br>
-    <b>Di chuyển:</b> phím mũi tên · <b>Chạy nhanh:</b> giữ E<br>
-    <b>S:</b> chuyền sệt · <b>A:</b> chuyền bổng (không có bóng thì xoạc) · <b>W:</b> chọc khe · <b>Q + W:</b> chọc khe bổng<br>Khi đối phương cầm bóng, <b>giữ W</b> để thủ môn lao ra áp sát cướp bóng.<br>
-    <b>D:</b> có bóng thì giữ rồi thả để sút (giữ lâu sút mạnh) · <b>Z + D:</b> sút xoáy<br>
-    Khi không có bóng: <b>giữ D</b> tự kèm người và tắc bóng · <b>Space</b> tắc đứng · <b>A</b> xoạc (dễ phạm lỗi, có thể ăn thẻ) · <b>S</b> đổi người.<br>
-
-    Ném biên, phát bóng, phạt góc, đá phạt, phạt đền: mũi tên chọn hướng rồi bấm S/A/W/D.<br>
-    <b>Dừng:</b> P · <b>Kỹ năng:</b> phím 1–5<br>
-    Trên điện thoại: dùng cần gạt và các nút bên dưới.<br><b>Token khi thắng:</b> Dễ 130 · Vừa 220 · Khó 350, thêm 10 mỗi bàn (tối đa 5). Hòa và thua được ít hơn.</p>
+    <p id="info">Bạn là <b>Đội Đỏ</b>, tấn công sang phải. Cầu thủ có vòng sáng vàng là người bạn đang điều khiển.<br>
+    <b>Di chuyển:</b> Phím mũi tên · <b>Chạy nhanh:</b> Giữ <b>E</b><br>
+    <b>Có bóng:</b> <b>S</b> chuyền sệt · <b>A</b> chuyền bổng · <b>W</b> chọc khe · <b>Q + W</b> chọc khe bổng · <b>D</b> giữ rồi thả để sút · <b>Z + D</b> sút xoáy<br>
+    <b>Không bóng:</b> <b>S</b> đổi người · <b>Giữ D</b> tự kèm &amp; tắc bóng · <b>Space</b> tắc đứng · <b>A</b> xoạc bóng · <b>Giữ W</b> gọi thủ môn lao ra<br>
+    <b>Bóng chết &amp; Khác:</b> Mũi tên chỉnh hướng + S/A/W/D · <b>P</b> tạm dừng · <b>1–5</b> kích hoạt kỹ năng<br>
+    <b>Thưởng thắng:</b> Dễ 130 · Vừa 220 · Khó 350 (+10/bàn, tối đa +50).</p>
     <div class="row" id="modes"><button data-m="play" class="on">Đấu máy</button><button data-m="cup">Giải đấu</button><button data-m="online">Online</button></div>
     <div id="onl" hidden><div class="row"><input id="srv" placeholder="Địa chỉ máy chủ, ví dụ wss://ten-app.onrender.com" aria-label="Máy chủ"></div><div class="row"><button id="oCreate">Tạo phòng</button><input id="oCode" maxlength="5" placeholder="Mã phòng" autocapitalize="characters" aria-label="Mã phòng"><button id="oJoin">Vào phòng</button><button id="oQuick">Ghép nhanh</button></div><p class="fine" id="oStat"></p><button id="oLeave" hidden>Rời phòng</button></div>
     <div class="row" id="levels"><button data-l="0">Dễ</button><button data-l="1" class="on">Vừa</button><button data-l="2">Khó</button></div>
@@ -425,7 +596,8 @@ function bestMate(p,ax,ay){
 }
 
 function pass(p,ax,ay){
-  const m=bestMate(p,ax,ay),d=dist(p,m);
+  const m=bestMate(p,ax,ay);if(!m)return;
+  const d=dist(p,m);
   kickBall(p,m.x,m.y,clamp(d*1.15+190,300,780));ball.tgt=m;
   if(p.t===0){switchTo(m);receiver=m;lock=1.4}
 }
@@ -994,7 +1166,7 @@ function update(dt){
     return;
   }
   if(state==='ready'){timer-=dt;if(timer<=0)state='play';return}
-  if(state==='card'){timer-=dt;if(timer<=0){const q=pend;pend=null;foulP=null;startSet(q.type,q.team,q.x,q.y)}return}
+  if(state==='card'){timer-=dt;if(timer<=0){const q=pend;pend=null;foulP=null;if(q)startSet(q.type,q.team,q.x,q.y);else state='play'}return}
   if(state==='set'){
     const q=SET.taker;SET.t+=dt;
     if(charge>=0)charge=Math.min(1,charge+dt*1.5);
@@ -1262,9 +1434,11 @@ function drawPlayer(p){
 function updateBar(){
   [...$('bar').children].forEach((b,i)=>{
     const k=SKILLS[i],has=ctrl.skills.includes(k.k),cd=ctrl.cds[k.k]||0;
-    const t=!save.skills.includes(k.k)?'🔒':!has?'cần '+k.star+'★':cd>0?Math.ceil(cd)+'s':k.n;
+    const unlocked=guest?has:save.skills.includes(k.k);
+    const t=!unlocked?'🔒':!has?'cần '+k.star+'★':cd>0?Math.ceil(cd)+'s':k.n;
     const text=k.k+' · '+t;if(b.textContent!==text)b.textContent=text;
-    b.classList.toggle('ready',skillReady(ctrl,k));
+    const rdy=guest?(state==='play'&&has&&!(cd>0)&&(!k.ball||ball.owner===ctrl)):skillReady(ctrl,k);
+    b.classList.toggle('ready',rdy);
   });
 }
 function draw(){
@@ -1442,6 +1616,7 @@ $('bCurve').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);curveTouch
 $('bCurve').onpointerup=$('bCurve').onpointercancel=()=>{shootUp(0);curveTouch=false};
 $('bTackle').onpointerdown=()=>tackleKey(0);
 $('saveCoach').onclick=()=>{save.coach=$('coach').value.trim().slice(0,20);persist();note='Đã lưu tên.';renderShop()};
+$('coach').onkeydown=e=>{if(e.key==='Enter')$('saveCoach').click();e.stopPropagation()};
 function redeem(){
   const c=$('codeIn').value.trim().toUpperCase().replace(/\s+/g,'');
   if(!c){note='Hãy nhập code.';return renderShop()}
@@ -1578,8 +1753,8 @@ function onRel(d){
     if(d.k==='hello'){
       const rr=mkRemote(d);if(!rr)return;remote=rr;mode='online';
       document.querySelector('#hud .t1').textContent='BẠN (ĐỎ)';document.querySelector('#hud .t2').textContent=rr.name.toUpperCase();
-      oStat('Đối thủ: '+rr.name+'. Bắt đầu!');syncOnl();
-      if(state==='menu'||state==='over'||state==='paused')start();
+      oStat('Đối thủ: '+rr.name+' đã sẵn sàng!');syncOnl();
+      if(state==='menu'||state==='paused')start();
     }else if(d.k==='a'&&remote&&ACTS.includes(d.a)){
       const dn=!!d.d,code=KMAP.p2[d.a];
       if(code)rkeys[code]=dn;
@@ -1686,12 +1861,12 @@ function guestUpdate(dt){
   });
   if(S){ // chủ sở hữu và độ cao bóng theo đúng mốc thời gian đang vẽ, tránh bóng dính chân hoặc bay lệch nhịp
     const C=S.t<.5?S.a.b:S.b.b,A=S.a.b,B=S.b.b;
-    ball.owner=C[10]>=0?players[C[10]]:null;ball.air=A[4]+(B[4]-A[4])*S.t;ball.airMax=C[5];ball.power=!!C[6];ball.curveT=C[7];ball.swerve=C[8];ball.spin=C[9];ball.vx=C[2];ball.vy=C[3];
+    ball.owner=C[10]>=0?players[C[10]]:null;ball.air=A[4]+(B[4]-A[4])*S.t;ball.airMax=C[5];ball.power=!!C[6];ball.curveT=C[7]?0.5:0;ball.swerve=C[8];ball.spin=C[9];ball.vx=C[2];ball.vy=C[3];
   }
   if(ball.nx!==undefined){
     if(ball.owner){ball.x=ball.owner.x+ball.owner.fx*18;ball.y=ball.owner.y+ball.owner.fy*18}
     else if(S){const A=S.a.b,B=S.b.b;if(Math.hypot(B[0]-A[0],B[1]-A[1])>350){ball.x=B[0];ball.y=B[1]}else{ball.x=A[0]+(B[0]-A[0])*S.t;ball.y=A[1]+(B[1]-A[1])*S.t}}
-    else{ball.x=ball.nx;ball.y=ball.ny}
+    else{ball.x+=(ball.nx-ball.x)*k;ball.y+=(ball.ny-ball.y)*k}
   }
   const sk=stick.x.toFixed(2)+','+stick.y.toFixed(2);
   if(sk!==gLast.stick){gLast.stick=sk;rel({k:'s',x:+stick.x.toFixed(2),y:+stick.y.toFixed(2)})}
@@ -1704,8 +1879,11 @@ function gKey(code,down){
   keys[code]=down;
   const dg=/^(Digit|Numpad)([1-5])$/.exec(code);if(dg&&down)useSkill(+dg[2]);
   if(code===KMAP.one.through){
-    if(down&&keys.KeyQ){gHeld.tl=true;if(!gHeld.through){gHeld.through=true}return sendAct('tlob',1)}
-    if(!down&&gHeld.tl){gHeld.tl=false;gHeld.through=false;return sendAct('tlob',0)}
+    if(down&&keys.KeyQ){gHeld.tl=true;gHeld.through=true;return sendAct('tlob',1)}
+    if(!down){
+      if(gHeld.tl){gHeld.tl=false;gHeld.through=false;return sendAct('tlob',0)}
+      if(gHeld.through){gHeld.through=false;return sendAct('through',0)}
+    }
   }
   for(const a of ACTS){
     if(KMAP.one[a]===code){

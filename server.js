@@ -80,10 +80,11 @@ class Conn {
     let m; try { m = JSON.parse(text); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'r') { // chuyển tiếp cho đối thủ trong phòng
+      if (!m.d || typeof m.d !== 'object' || text.length > MAX_MSG) return;
       const room = this.room && rooms.get(this.room);
       if (!room) return;
       const peer = this.role === 'host' ? room.guest : room.host;
-      if (peer) {
+      if (peer && peer.alive) {
         const out = text; // chuyển nguyên văn, không phân tích lại để đỡ tốn CPU
         if (LAG || JIT) { // giả lập mạng chậm và rung (vẫn giữ đúng thứ tự gói tin)
           const at = Math.max(Date.now() + LAG + Math.random() * JIT, peer._last || 0);

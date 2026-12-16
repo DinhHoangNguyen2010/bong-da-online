@@ -346,7 +346,7 @@ body.two #touch{display:none!important}
     <b>Bóng chết &amp; Khác:</b> Mũi tên chỉnh hướng + S/A/W/D · <b>P</b> tạm dừng · <b>1–5</b> kích hoạt kỹ năng<br>
     <b>Thưởng thắng:</b> Dễ 130 · Vừa 220 · Khó 350 (+10/bàn, tối đa +50).</p>
     <div class="row" id="modes"><button data-m="play" class="on">Đấu máy</button><button data-m="cup">Giải đấu</button><button data-m="online">Online</button></div>
-    <div id="onl" hidden><div class="row"><input id="srv" placeholder="Địa chỉ máy chủ, ví dụ wss://ten-app.onrender.com" aria-label="Máy chủ"></div><div class="row"><button id="oCreate">Tạo phòng</button><input id="oCode" maxlength="5" placeholder="Mã phòng" autocapitalize="characters" aria-label="Mã phòng"><button id="oJoin">Vào phòng</button><button id="oQuick">Ghép nhanh</button></div><p class="fine" id="oStat"></p><button id="oLeave" hidden>Rời phòng</button></div>
+    <div id="onl" hidden><div class="row"><input id="srv" placeholder="Địa chỉ máy chủ, ví dụ wss://ten-app.onrender.com" aria-label="Máy chủ"></div><div class="row"><button id="oCreate">Tạo phòng</button><input id="oCode" maxlength="5" placeholder="Mã phòng" autocapitalize="characters" aria-label="Mã phòng"><button id="oJoin">Vào phòng</button><button id="oQuick">Ghép nhanh</button></div><p class="fine" id="oStat"></p><div class="row"><button id="oStart" hidden>Bắt đầu trận</button><button id="oLeave" hidden>Rời phòng</button></div></div>
     <div class="row" id="levels"><button data-l="0">Dễ</button><button data-l="1" class="on">Vừa</button><button data-l="2">Khó</button></div>
     <button id="start">Bắt đầu</button> <button id="quit" hidden>Bỏ trận</button>
     <div id="drill"><select id="who" aria-label="Cầu thủ luyện tập"></select><button id="train">Luyện tập</button>
@@ -538,7 +538,7 @@ FW:'Mbappé:93,Yamal:92,Haaland:92,Dembélé:90,Kane:91,Vinícius Jr:89,Saka:88,
 const ALL={};
 const price=r=>Math.round((50+(r-62)*(r-62)*1.15)/10)*10;
 for(const pos in REAL)for(const e of REAL[pos].split(',')){const[n,v]=e.split(':');ALL[n]={id:n,n,pos,r:+v}}
-const stars=r=>r>=90?5:r>=86?4:r>=80?3:r>=68?2:1;
+const stars=r=>r>=94?5:r>=90?4:r>=85?3:r>=76?2:1;
 const starText=n=>'★'.repeat(n);
 const SKILLS=[
  {k:1,n:'Bứt tốc',star:1,cost:150,cd:9,ball:false,d:'Tăng tốc mạnh trong 2,5 giây.'},
@@ -1262,24 +1262,32 @@ function ai(p,dt,chasers){
   if(p.gk){
     const gx=p.t?W-26:26;
     const rushHeld=p.t===0?(!!keys.KeyW||!!keys[KM().through]):(twoP&&!!K1()[KMAP.p2.through]);
-    const ballInBox=(p.t===0?ball.x<BOXD:ball.x>W-BOXD)&&Math.abs(ball.y-CY)<BOXH;
+    const distToGoal=Math.abs(gx-p.x);
+    const ballDistGoal=Math.hypot(gx-ball.x,CY-ball.y);
     const oppHasBall=!!(own&&own.t!==p.t&&!own.gk);
-    const oppInBox=oppHasBall&&((p.t===0?own.x<BOXD:own.x>W-BOXD)&&Math.abs(own.y-CY)<BOXH);
+    const oppDistGoal=oppHasBall?Math.hypot(gx-own.x,CY-own.y):1e9;
+    const defendersBack=oppHasBall?players.filter(d=>d.t===p.t&&!d.gk&&!d.off&&(p.t?d.x>own.x-25:d.x<own.x+25)&&dist(d,own)<220).length:0;
     const manualRush=rushHeld&&!practice&&state==='play'&&own!==p&&!(p.diveT>0);
-    const autoBoxRush=!practice&&state==='play'&&own!==p&&!(p.diveT>0)&&((ballInBox&&(!own||own.t!==p.t))||oppInBox);
+    // Chỉ tự động lao ra khi thực sự thích hợp: bóng tự do sát khung thành mà thủ môn gần hơn, hoặc đối mặt 1v1 sát vòng cấm thiếu hậu vệ bọc lót
+    const looseThreat=!own&&ballDistGoal<250&&Math.abs(ball.y-CY)<GH+55&&(Math.hypot(ball.x-p.x,ball.y-p.y)<ballDistGoal*1.15);
+    const oneOnOneThreat=oppHasBall&&oppDistGoal<270&&Math.abs(own.y-CY)<GH+70&&defendersBack===0&&(dist(p,own)<oppDistGoal*1.25);
+    const autoBoxRush=!practice&&state==='play'&&own!==p&&!(p.diveT>0)&&distToGoal<220&&(looseThreat||oneOnOneThreat);
     if((manualRush||autoBoxRush)){
       const targetX=oppHasBall?own.x:ball.x;
       const targetY=oppHasBall?own.y:ball.y;
       const dBall=dist(p,ball);
       p.say=manualRush?'Lao ra':'Áp sát';p.sayT=.25;
+      const inOwnBox=(x,y)=>(p.t===0?x<BOXD:x>W-BOXD)&&Math.abs(y-CY)<BOXH;
+      const canUseHands=inOwnBox(p.x,p.y)&&inOwnBox(ball.x,ball.y);
       if(!own&&dBall<38&&p.cd<=0){
         const spdBall=Math.hypot(ball.vx,ball.vy);
-        if(spdBall>540){
+        if(!canUseHands||spdBall>540){
           const clrDir=dirOf(p.t);
+          const n=norm(clrDir*0.85+((Math.random()-.5)*0.6),(CY-p.y)*0.002+(Math.random()-.5)*0.55);
           ball.owner=null;ball.last=p.t;ball.air=.35;ball.airMax=.35;
-          ball.x=p.x+clrDir*24;ball.y=p.y;
-          ball.vx=clrDir*820;ball.vy=(Math.random()-.5)*320;
-          p.cd=.45;snd('kick');
+          ball.x=p.x+n.x*24;ball.y=p.y+n.y*24;
+          ball.vx=n.x*820;ball.vy=n.y*820;
+          p.fx=n.x;p.fy=n.y;p.cd=.45;snd('kick');
         }else{
           ball.owner=p;ball.vx=ball.vy=0;ball.air=0;ball.curveT=0;ball.power=false;ball.swerve=0;
           p.hold=0;p.safe=.65;p.cd=.35;snd('tackle');
@@ -1291,13 +1299,11 @@ function ai(p,dt,chasers){
         if(dOpp<42&&p.cd<=0&&!(own.safe>0)){
           const n=norm(own.x-p.x,own.y-p.y);p.fx=n.x;p.fy=n.y;
           if(Math.random()<dt*11){
-            if(Math.random()<.65){
-              ball.owner=p;p.hold=0;p.safe=.65;
-            }else{
-              const clrDir=dirOf(p.t);
-              ball.owner=null;ball.last=p.t;ball.air=.3;ball.airMax=.3;
-              ball.vx=clrDir*740;ball.vy=(Math.random()-.5)*280;
-            }
+            const clrDir=dirOf(p.t);
+            const kickN=norm(clrDir*0.85+((Math.random()-.5)*0.6),(CY-p.y)*0.002+(Math.random()-.5)*0.55);
+            ball.owner=null;ball.last=p.t;ball.air=.3;ball.airMax=.3;
+            ball.x=p.x+kickN.x*24;ball.y=p.y+kickN.y*24;
+            ball.vx=kickN.x*760;ball.vy=kickN.y*760;
             own.cd=.6;own.stun=.35;own.hold=0;
             if(own===ctrl)charge=-1;if(own===ctrl2)charge2=-1;
             snd('tackle');
@@ -1517,7 +1523,15 @@ function update(dt){
     for(const p of players){
       if(p.off||p.t===o.t||o.gk||o.safe>0||p.stun>0)continue;
       if(p.lunge>0){if(dist(p,ball)<(p.kind==='slide'?32:28)){contact(p,o);break}continue}
+      const pInBox=!p.gk||((p.t===0?p.x<BOXD:p.x>W-BOXD)&&Math.abs(p.y-CY)<BOXH)&&((p.t===0?ball.x<BOXD:ball.x>W-BOXD)&&Math.abs(ball.y-CY)<BOXH);
       if(dist(p,ball)<(p.gk?36:21)&&p.cd<=0&&Math.random()<dt*(p.trait==='tackle'?1.3:1)*(p.gk?14:p.t?LEVELS[level].steal:[4,2.4,1.7][level]*boost(p,.02)/boost(o,.015))){
+        if(p.gk&&!pInBox){
+          const clrDir=dirOf(p.t);
+          ball.owner=null;ball.last=p.t;ball.air=.25;ball.airMax=.25;
+          ball.x=p.x+clrDir*22;ball.y=p.y;
+          ball.vx=clrDir*720;ball.vy=(Math.random()-.5)*260;
+          p.cd=.4;p.lunge=0;o.cd=.5;o.stun=.25;snd('kick');break;
+        }
         ball.owner=p;p.hold=0;p.safe=.7;p.lunge=0;p.cd=Math.min(p.cd,.2);o.cd=.6;o.stun=.3;o.hold=0;if(o===ctrl)charge=-1;if(o===ctrl2)charge2=-1;break;
       }
     }
@@ -1563,7 +1577,16 @@ function update(dt){
     if(got){
       const sv=got.trait==='save'?.75:1;
       const cornerShot=Math.abs(ball.y-CY)>GH*0.62;
-      if(got.gk&&ball.skillShot===4){
+      const gkInOwnBox=got.gk&&((got.t===0?got.x<BOXD:got.x>W-BOXD)&&Math.abs(got.y-CY)<BOXH)&&((got.t===0?ball.x<BOXD:ball.x>W-BOXD)&&Math.abs(ball.y-CY)<BOXH);
+      if(got.gk&&!gkInOwnBox){
+        // Ra ngoài vòng cấm: thủ môn chỉ được dùng chân phá/chạm bóng như cầu thủ thường
+        const clrDir=dirOf(got.t);
+        const outN=norm(clrDir*0.8+(Math.random()-.5)*0.6,(CY-got.y)*0.002+(Math.random()-.5)*0.55);
+        ball.owner=null;ball.last=got.t;ball.air=.25;ball.airMax=.25;ball.curveT=0;ball.power=false;ball.swerve=0;ball.skillShot=0;
+        ball.x=got.x+outN.x*22;ball.y=got.y+outN.y*22;
+        ball.vx=outN.x*Math.max(520,speed*0.65);ball.vy=outN.y*Math.max(520,speed*0.65);
+        got.cd=.38;got.lunge=0;snd('kick');
+      }else if(got.gk&&ball.skillShot===4){
         // Thủ môn phản xạ tốt trước Siêu xoáy (tỉ lệ cản/đẩy cao)
         if(Math.random()<0.32*sv){got.cd=.4}
         else if(Math.random()<0.55){ball.vx*=-0.35;ball.vy+=(Math.random()-.5)*260;got.cd=.35;ball.last=got.t;ball.skillShot=0}
@@ -1751,14 +1774,15 @@ function draw(){
   const r=devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
   if(cv.width!==Math.round(cw*r)||cv.height!==Math.round(ch*r)){cv.width=Math.round(cw*r);cv.height=Math.round(ch*r)}
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
-  // camera bám theo bóng
-  const fit=Math.min(cv.width/(W+90),cv.height/(H+100));
-  const s=Math.max(fit,Math.min(cv.width/(cv.width>cv.height?1650:850),cv.height/(cv.width>cv.height?930:700)));
+  // camera toàn cảnh rộng & xa hơn, bám mượt theo bóng
+  const fit=Math.min(cv.width/(W+320),cv.height/(H+280));
+  const zoomOut=0.84;
+  const s=Math.max(fit*0.92,Math.min(cv.width/(cv.width>cv.height?1920:980),cv.height/(cv.width>cv.height?1140:820)))*zoomOut;
   const vw=cv.width/s,vh=cv.height/s;
   const aim=(v,view,size,pad)=>view>=size+pad*2?size/2:clamp(v,view/2-pad,size-view/2+pad);
-  const tx=aim(ball.x*.8+ctrl.x*.2,vw,W,50),ty=aim(ball.y*.8+ctrl.y*.2,vh,H,60);
+  const tx=aim(W*0.5+(ball.x*.65+ctrl.x*.35-W*0.5)*0.55,vw,W,140),ty=aim(H*0.5+(ball.y*.65+ctrl.y*.35-H*0.5)*0.55,vh,H,130);
   if(!cam||state==='menu')cam={x:tx,y:ty};
-  cam.x+=(tx-cam.x)*.1;cam.y+=(ty-cam.y)*.1;
+  cam.x+=(tx-cam.x)*.085;cam.y+=(ty-cam.y)*.085;
   g.setTransform(s,0,0,s,cv.width/2-cam.x*s,cv.height/2-cam.y*s);
   for(let i=0;i<16;i++){g.fillStyle=i%2?'#2e8b4a':'#298043';g.fillRect(i*W/16,0,W/16+1,H)}
   g.strokeStyle='#ffffffcc';g.lineWidth=3;
@@ -2001,12 +2025,28 @@ $('bThru').onpointerup=$('bThru').onpointercancel=()=>passUp('through',0);
 // ================= ONLINE =================
 const net={ws:null,role:null,code:'',stat:''};
 function unfocus(){const a=document.activeElement;if(a&&a!==document.body)a.blur()}
+let localPlayerTag='';
+function genPlayerTag(){
+  const n=Math.floor(1000+Math.random()*9000);
+  return 'Cầu thủ #'+n;
+}
+function ensureLocalTag(){
+  const c=(save.coach||'').trim();
+  if(c)return c;
+  if(!localPlayerTag)localPlayerTag=genPlayerTag();
+  return localPlayerTag;
+}
+let remoteRandomTag='';
 let idle0=9,idle1=9,guest=false,remote=null,snapT=0,gSnap=null,gHeld={},gLast={stick:'',curve:false},snapN=0,gLastSnapN=-1;
 const defSrv=()=>{try{const v=localStorage.getItem('bd7srv');if(v)return v}catch(e){}return /^https?:/.test(location.protocol)?(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws':'wss://ten-app.onrender.com/ws'};
 function oStat(t){net.stat=t;$('oStat').textContent=t}
 function syncOnl(){
-  $('start').hidden=mode==='online'&&!(net.role==='host'&&remote);
+  const canHostStart=mode==='online'&&net.role==='host'&&!!remote;
+  $('start').hidden=mode==='online'&&!canHostStart;
   $('start').textContent=mode==='online'&&state==='over'?'Đá lại':$('start').textContent;
+  $('oStart').hidden=!canHostStart;
+  $('oStart').disabled=!canHostStart;
+  $('oStart').textContent=state==='over'?'Đá lại':'Bắt đầu trận';
   $('oLeave').hidden=!(net.ws||net.role);
   if(state!=='paused'){$('levels').hidden=mode!=='play';$('drill').hidden=mode==='online'}
 }
@@ -2174,8 +2214,7 @@ function onRel(d){
       const hostLabel=ensureLocalTag();
       document.querySelector('#hud .t1').textContent=hostLabel+' · BẠN (ĐỎ)';
       document.querySelector('#hud .t2').textContent=rr.name+' (XANH)';
-      oStat('Đối thủ: '+rr.name+' đã sẵn sàng!');syncOnl();
-      if(state==='menu'||state==='paused')start();
+      oStat('Đối thủ: '+rr.name+' đã vào phòng — bấm "Bắt đầu trận" để vào sân!');syncOnl();
     }else if(d.k==='a'&&remote&&ACTS.includes(d.a)){
       const dn=!!d.d,code=KMAP.p2[d.a];
       if(code)rkeys[code]=dn;
@@ -2227,6 +2266,7 @@ function gInit(d){
   players=d.pl.map((e,k)=>{const o=old[k];return {t:e[0],i:e[1],name:e[2],r:e[3],gk:!!e[4],trait:e[5]||undefined,skills:[],cds:{},x:o?o.x:W/2,y:o?o.y:CY,nx:o?o.x:W/2,ny:o?o.y:CY,fx:e[0]?-1:1,fy:0,lunge:0,stun:0,cd:0,hold:0,boostT:0}});
   if(!ball||!ball.x)ball={x:W/2,y:CY,vx:0,vy:0,air:0,airMax:0};
   ctrl=players.find(p=>p.t===1&&!p.gk)||players[0];ctrl2=null;
+  if(state==='menu'||state==='over'){state='play';$('overlay').hidden=true;unfocus();syncOnl();}
 }
 function gApply(d){
   if(!players.length||!Array.isArray(d.p)||d.p.length!==players.length)return;
@@ -2344,6 +2384,7 @@ function gKey(code,down){
 $('oCreate').onclick=()=>netOpen(()=>netSend({t:'create'}));
 $('oJoin').onclick=()=>{const c=$('oCode').value.trim().toUpperCase();if(!c){oStat('Nhập mã phòng.');return}netOpen(()=>netSend({t:'join',code:c}))};
 $('oQuick').onclick=()=>netOpen(()=>netSend({t:'quick'}));
+$('oStart').onclick=()=>{if(mode==='online'&&net.role==='host'&&remote){if(state==='paused')return pause();state='menu';start();}}
 $('oLeave').onclick=()=>{netSend({t:'leave'});if(state!=='menu'&&state!=='over'||guest||net.role)netLeft('Đã rời phòng.');else netClose();oStat('Đã rời phòng.')};
 $('oCode').onkeydown=e=>{if(e.key==='Enter')$('oJoin').click();if(!$('overlay').hidden)e.stopPropagation()};
 $('srv').onkeydown=e=>{if(!$('overlay').hidden)e.stopPropagation()};

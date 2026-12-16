@@ -423,16 +423,34 @@ function spawnCelebFx(x,y,pose,color){
     });
   }
 }
+let botCelebTimeout=null;
+function canLocalCelebrate(scorerTeam){
+  if(mode==='online'){
+    if(guest)return scorerTeam===1;
+    return scorerTeam===0;
+  }
+  return scorerTeam===0 && !botTeam0;
+}
 function openCelebBar(scorerTeam){
+  clearTimeout(botCelebTimeout);
   celebChoice=0;
   celebTimer=0;
   celebFx=[];
   celebActor=(ball.owner&&ball.owner.t===scorerTeam&&!ball.owner.gk&&!ball.owner.off)?ball.owner:
     (players.find(p=>p.t===scorerTeam&&!p.gk&&!p.off)||players.find(p=>p.t===scorerTeam&&!p.off)||ctrl);
   [...$('celebBar').querySelectorAll('.celebBtn')].forEach(b=>b.classList.remove('picked'));
-  $('celebBar').hidden=false;
+  if(canLocalCelebrate(scorerTeam)){
+    $('celebBar').hidden=false;
+  }else{
+    $('celebBar').hidden=true;
+    const pickNum=Math.floor(Math.random()*5)+1;
+    botCelebTimeout=setTimeout(()=>{
+      if(state==='goal'&&!celebChoice)triggerCelebration(pickNum,true);
+    },320);
+  }
 }
 function hideCelebBar(){
+  clearTimeout(botCelebTimeout);
   $('celebBar').hidden=true;
   celebChoice=0;
   celebActor=null;
@@ -442,6 +460,7 @@ function hideCelebBar(){
 function triggerCelebration(num,fromNet=false){
   const item=CELEBRATIONS[num];
   if(!item||state!=='goal')return;
+  if(!fromNet&&mode==='online'&&!canLocalCelebrate(ball.scorer))return;
   celebChoice=num;
   const p=celebActor||(ball.scorer!=null?players.find(q=>q.t===ball.scorer&&!q.gk&&!q.off):null)||ctrl;
   if(p&&!p.off){
@@ -1242,13 +1261,51 @@ function ai(p,dt,chasers){
   const L=(p.t||(botTeam0&&state==='play'))?LEVELS[level]:LEVELS[1],sp=175*L.spd*boost(p,.006),dir=dirOf(p.t),own=ball.owner;
   if(p.gk){
     const gx=p.t?W-26:26;
-    const rushKey=p.t===0?(keys[KM().through]&&!(twoP&&false)):(twoP&&K1()[KMAP.p2.through]);
-    if(rushKey&&!practice&&state==='play'&&own&&own.t!==p.t&&!own.gk&&Math.abs(own.x-(p.t?W:0))<850&&!(p.diveT>0)){
-      // thủ môn lao lên áp sát người cầm bóng
-      const d=dist(p,own);
-      p.say='Lao ra';p.sayT=.3;
-      if(d<40&&p.cd<=0){const n=norm(own.x-p.x,own.y-p.y);p.fx=n.x;p.fy=n.y;if(!(own.safe>0)&&Math.random()<dt*9){ball.owner=p;p.hold=0;p.safe=.6;own.cd=.6;own.stun=.35;own.hold=0;if(own===ctrl)charge=-1;if(own===ctrl2)charge2=-1;snd('tackle')}}
-      return goTo(p,own.x+own.fx*14,own.y+own.fy*14,sp*1.25,dt);
+    const rushHeld=p.t===0?(!!keys.KeyW||!!keys[KM().through]):(twoP&&!!K1()[KMAP.p2.through]);
+    const ballInBox=(p.t===0?ball.x<BOXD:ball.x>W-BOXD)&&Math.abs(ball.y-CY)<BOXH;
+    const oppHasBall=!!(own&&own.t!==p.t&&!own.gk);
+    const oppInBox=oppHasBall&&((p.t===0?own.x<BOXD:own.x>W-BOXD)&&Math.abs(own.y-CY)<BOXH);
+    const manualRush=rushHeld&&!practice&&state==='play'&&own!==p&&!(p.diveT>0);
+    const autoBoxRush=!practice&&state==='play'&&own!==p&&!(p.diveT>0)&&((ballInBox&&(!own||own.t!==p.t))||oppInBox);
+    if((manualRush||autoBoxRush)){
+      const targetX=oppHasBall?own.x:ball.x;
+      const targetY=oppHasBall?own.y:ball.y;
+      const dBall=dist(p,ball);
+      p.say=manualRush?'Lao ra':'Áp sát';p.sayT=.25;
+      if(!own&&dBall<38&&p.cd<=0){
+        const spdBall=Math.hypot(ball.vx,ball.vy);
+        if(spdBall>540){
+          const clrDir=dirOf(p.t);
+          ball.owner=null;ball.last=p.t;ball.air=.35;ball.airMax=.35;
+          ball.x=p.x+clrDir*24;ball.y=p.y;
+          ball.vx=clrDir*820;ball.vy=(Math.random()-.5)*320;
+          p.cd=.45;snd('kick');
+        }else{
+          ball.owner=p;ball.vx=ball.vy=0;ball.air=0;ball.curveT=0;ball.power=false;ball.swerve=0;
+          p.hold=0;p.safe=.65;p.cd=.35;snd('tackle');
+        }
+        return;
+      }
+      if(oppHasBall){
+        const dOpp=dist(p,own);
+        if(dOpp<42&&p.cd<=0&&!(own.safe>0)){
+          const n=norm(own.x-p.x,own.y-p.y);p.fx=n.x;p.fy=n.y;
+          if(Math.random()<dt*11){
+            if(Math.random()<.65){
+              ball.owner=p;p.hold=0;p.safe=.65;
+            }else{
+              const clrDir=dirOf(p.t);
+              ball.owner=null;ball.last=p.t;ball.air=.3;ball.airMax=.3;
+              ball.vx=clrDir*740;ball.vy=(Math.random()-.5)*280;
+            }
+            own.cd=.6;own.stun=.35;own.hold=0;
+            if(own===ctrl)charge=-1;if(own===ctrl2)charge2=-1;
+            snd('tackle');
+          }
+        }
+        return goTo(p,targetX+own.fx*12,targetY+own.fy*12,sp*1.28,dt);
+      }
+      return goTo(p,targetX,targetY,sp*1.25,dt);
     }
     if(p.diveT>0){ // đang đổ người: lao ngang rồi nằm trên sân, sau đó đứng dậy
       p.diveT-=dt;
@@ -2085,8 +2142,10 @@ function netMsg(m){
     if(m.role==='host')p2pStart(true);
     if(m.role==='guest'){
       guest=true;oStat('Đã vào phòng, chờ chủ phòng bắt đầu…');
-      document.querySelector('#hud .t1').textContent='ĐỎ';document.querySelector('#hud .t2').textContent='BẠN (XANH)';
-      rel({k:'hello',sk:save.skills,ids:save.lineup,lv:save.lv,form:save.form,tac:save.tactic,name:save.coach||cloud.name||'Khách'});
+      const myGuestLabel=ensureLocalTag();
+      document.querySelector('#hud .t1').textContent='CHỦ PHÒNG (ĐỎ)';
+      document.querySelector('#hud .t2').textContent=myGuestLabel+' · BẠN (XANH)';
+      rel({k:'hello',sk:save.skills,ids:save.lineup,lv:save.lv,form:save.form,tac:save.tactic,name:myGuestLabel});
     }else oStat('Đối thủ đã vào, đang nhận đội hình…');
     syncOnl();
   }
@@ -2097,7 +2156,10 @@ function mkRemote(h){
   if(!h||!Array.isArray(h.ids))return null;
   const lv=h.lv&&typeof h.lv==='object'?h.lv:{};
   const roster=ROLE.map((pos,i)=>{const c=ALL[h.ids[i]];if(!c||c.pos!==pos)return ALL[BASE[i]];const l=Math.max(0,Math.min(5,lv[c.id]|0));return {...c,r:c.r0+l}});
-  return {sk:Array.isArray(h.sk)?h.sk.filter(x=>SKILLS.some(k=>k.k===x)):[],roster,form:[0,1,2].includes(h.form)?h.form:0,tac:TAC[h.tac]!==undefined?TAC[h.tac]:0,name:String(h.name||'Khách').slice(0,20)};
+  const raw=(typeof h.name==='string'?h.name.trim():'');
+  if(!remoteRandomTag)remoteRandomTag=genPlayerTag();
+  const safeName=raw||remoteRandomTag;
+  return {sk:Array.isArray(h.sk)?h.sk.filter(x=>SKILLS.some(k=>k.k===x)):[],roster,form:[0,1,2].includes(h.form)?h.form:0,tac:TAC[h.tac]!==undefined?TAC[h.tac]:0,name:safeName.slice(0,24)};
 }
 const ACTS=['L','R','U','Dn','sprint','curve','shoot','ground','lob','through','tackle','tlob'];
 function onRel(d){
@@ -2109,7 +2171,9 @@ function onRel(d){
   if(net.role==='host'){
     if(d.k==='hello'){
       const rr=mkRemote(d);if(!rr)return;remote=rr;mode='online';
-      document.querySelector('#hud .t1').textContent='BẠN (ĐỎ)';document.querySelector('#hud .t2').textContent=rr.name.toUpperCase();
+      const hostLabel=ensureLocalTag();
+      document.querySelector('#hud .t1').textContent=hostLabel+' · BẠN (ĐỎ)';
+      document.querySelector('#hud .t2').textContent=rr.name+' (XANH)';
       oStat('Đối thủ: '+rr.name+' đã sẵn sàng!');syncOnl();
       if(state==='menu'||state==='paused')start();
     }else if(d.k==='a'&&remote&&ACTS.includes(d.a)){
@@ -2139,7 +2203,9 @@ function onRel(d){
 // ---- host: gửi dữ liệu ----
 const rd=v=>Math.round(v*10)/10,ri=v=>Math.round(v);
 function sendInit(){
-  rel({k:'init',pl:players.map(p=>[p.t,p.i,p.name||'',p.r,p.gk?1:0,p.trait||''])});
+  const hostLabel=ensureLocalTag();
+  const guestLabel=(remote&&remote.name)||(remoteRandomTag||(remoteRandomTag=genPlayerTag()));
+  rel({k:'init',pl:players.map(p=>[p.t,p.i,p.name||'',p.r,p.gk?1:0,p.trait||'']),hName:hostLabel,gName:guestLabel});
 }
 function sendSnap(){
   if(++snapN%60===0)sendInit();
@@ -2153,6 +2219,8 @@ function sendSnap(){
 }
 // ---- guest: nhận / vẽ ----
 function gInit(d){
+  if(d.hName)document.querySelector('#hud .t1').textContent=d.hName+' (ĐỎ)';
+  if(d.gName)document.querySelector('#hud .t2').textContent=ensureLocalTag()+' · BẠN (XANH)';
   if(players.length===d.pl.length&&players.every((p,k)=>p.name===d.pl[k][2]&&p.t===d.pl[k][0]&&p.i===d.pl[k][1]&&p.nx!==undefined))return;
   gBuf=[];gOff=null;gLastSnapN=-1;
   const old=players;
